@@ -1,6 +1,6 @@
 # Installation
 
-QRLP requires Python 3.11 or newer. The repository's `.python-version` selects its development interpreter; the library's supported version range is declared in `pyproject.toml`.
+QRLP requires Python 3.11 or newer. The repository's `.python-version` pins the checkout to Python 3.15.2. The library's supported version range is declared in `pyproject.toml`.
 
 ## Install from the checkout with uv
 
