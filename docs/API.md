@@ -97,6 +97,8 @@ The stamp command writes the calendar receipt for the exact bytes. Keep the orig
 
 Default base URL is `http://localhost:8080`. Use `/overlay` for a transparent display-only OBS source, `/overlay?details=1` for public labels, or `/overlay?details=1&timing=1` to also show the displayed payload's UTC issue time and sequence number. Use `/viewer` for operator input. The other pages are `/`, `/admin`, and `/improve`.
 
+The optional `/overlay?details=1&timing=1&receipt=1` view labels the issuer and update number and adds a public receipt line with UTC expiry and the declared signature scheme when present.
+
 | Method and path | Request or response |
 | --- | --- |
 | `GET /api/qr/current` | Current `{qr_data, qr_json, qr_image, timestamp}` snapshot. `qr_json` is exact wire text; `qr_data` is the parsed object. Image is a data URL; returns 404 before the first frame. |

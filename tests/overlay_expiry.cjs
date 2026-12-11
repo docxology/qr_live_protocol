@@ -10,6 +10,9 @@ const start = Date.parse('2026-01-10T12:00:00Z');
 const overlay = {hidden: true};
 const display = {replaceChildren(image) { this.image = image; }};
 const timing = {textContent: ''};
+const identity = {textContent: ''};
+const caption = {textContent: ''};
+const receipt = {textContent: ''};
 const timers = new Map();
 const listeners = {};
 let now = start;
@@ -17,25 +20,30 @@ let nextTimer = 0;
 let receive, connection;
 const listen = (name, callback) => { listeners[name] = callback; };
 
-vm.runInNewContext(script, {
-    Date: class extends Date { static now() { return now; } },
-    document: {
-        getElementById: id => ({overlay, qrDisplay: display, overlayTiming: timing})[id],
-        addEventListener: listen,
-    },
-    window: {
-        setTimeout(callback, delay) {
-            timers.set(++nextTimer, {callback, at: now + delay});
-            return nextTimer;
+function loadOverlay(withReceipt) {
+    const elements = {overlay, qrDisplay: display, overlayTiming: timing, overlayIdentity: identity, overlayCaption: caption};
+    if (withReceipt) elements.overlayReceipt = receipt;
+    vm.runInNewContext(script, {
+        Date: class extends Date { static now() { return now; } },
+        document: {
+            getElementById: id => elements[id],
+            addEventListener: listen,
         },
-        clearTimeout: id => timers.delete(id),
-        addEventListener: listen,
-    },
-    qrlpLive: {
-        createImage: image => image,
-        connect(onFrame, onConnection) { receive = onFrame; connection = onConnection; },
-    },
-});
+        window: {
+            setTimeout(callback, delay) {
+                timers.set(++nextTimer, {callback, at: now + delay});
+                return nextTimer;
+            },
+            clearTimeout: id => timers.delete(id),
+            addEventListener: listen,
+        },
+        qrlpLive: {
+            createImage: image => image,
+            connect(onFrame, onConnection) { receive = onFrame; connection = onConnection; },
+        },
+    });
+}
+loadOverlay(false);
 
 function frame(expires, decode = async () => {}, data = {}) {
     return receive({qr_data: {expires_at: expires, ...data}, qr_image: {decode}});
@@ -122,4 +130,56 @@ async function testTimingFields() {
     }
 }
 
-testExpiry().then(testTimingFields).catch(error => { console.error(error); process.exitCode = 1; });
+async function testReceipt() {
+    const envelope = {
+        user_data: {title: 'QR Live Protocol'},
+        event_id: 'sample',
+        issuer_id: 'camera',
+        timestamp: '2026-01-10T13:34:56+01:00',
+        sequence_number: 1234,
+        signature_algorithm: 'ecdsa',
+        digital_signature: '30640230' + '11'.repeat(48) + '0230' + '22'.repeat(48),
+    };
+    now = Date.parse('2026-01-10T12:34:57Z');
+    const expires = '2026-01-10T13:35:26+01:00';
+    await frame(expires, undefined, envelope);
+    assert.equal(identity.textContent, 'QR Live Protocol · camera');
+    assert.equal(timing.textContent, 'Issued 12:34:56 UTC · #1234');
+    connection(false);
+    loadOverlay(true);
+
+    let finish;
+    const slow = frame('2026-01-10T12:36:12Z', () => new Promise(resolve => { finish = resolve; }),
+        {...envelope, issuer_id: 'older', sequence_number: 1233});
+    await frame(expires, undefined, envelope);
+    finish();
+    await slow;
+    assert.equal(identity.textContent, 'QR Live Protocol · Issuer camera');
+    assert.equal(timing.textContent, 'Issued 12:34:56 UTC · Update 1234');
+    assert.equal(receipt.textContent, 'Expires 12:35:26 UTC · ECDSA signature');
+
+    for (const fields of [
+        {digital_signature: undefined}, {digital_signature: 'not hex'}, {signature_algorithm: 'unknown'},
+        {_encrypted_fields: ['digital_signature']}, {_encrypted_fields: ['signature_algorithm']},
+    ]) {
+        await frame(expires, undefined, {...envelope, ...fields});
+        assert.equal(receipt.textContent, 'Expires 12:35:26 UTC');
+    }
+    await frame(undefined, undefined, {...envelope, signature_algorithm: 'rsa', digital_signature: 'aa'.repeat(256),
+        _encrypted_fields: ['issuer_id', 'user_data', 'timestamp', 'sequence_number']});
+    assert.equal(identity.textContent, 'sample');
+    assert.equal(timing.textContent, '');
+    assert.equal(receipt.textContent, 'RSA signature');
+    assert.equal(caption.textContent, '');
+    await frame(undefined, undefined, {});
+    assert.equal(identity.textContent, '');
+    assert.equal(receipt.textContent, '');
+    const before = display.image;
+    for (const hidden of [3, [false], ['expires_at']]) {
+        await frame(expires, undefined, {...envelope, _encrypted_fields: hidden});
+        assert.equal(display.image, before);
+        assert.equal(receipt.textContent, '');
+    }
+}
+
+testExpiry().then(testTimingFields).then(testReceipt).catch(error => { console.error(error); process.exitCode = 1; });

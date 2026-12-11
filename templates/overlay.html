@@ -37,6 +37,10 @@
             --details-space: calc(3.9em + 12px);
         }
 
+        #overlay.with-receipt {
+            --details-space: calc(5.2em + 12px);
+        }
+
         #qrDisplay {
             box-sizing: border-box;
             aspect-ratio: 1;
@@ -72,13 +76,14 @@
     </style>
 </head>
 <body>
-    <main id="overlay"{% if show_details %} class="with-details{% if show_timing %} with-timing{% endif %}"{% endif %} hidden>
+    <main id="overlay"{% if show_details %} class="with-details{% if show_timing %} with-timing{% endif %}{% if show_receipt %} with-receipt{% endif %}"{% endif %} hidden>
         <div id="qrDisplay"></div>
         {% if show_details %}
         <footer id="overlayDetails">
             <p id="overlayIdentity"></p>
             <p id="overlayCaption"></p>
             {% if show_timing %}<p id="overlayTiming"></p>{% endif %}
+            {% if show_receipt %}<p id="overlayReceipt"></p>{% endif %}
         </footer>
         {% endif %}
     </main>
@@ -88,6 +93,7 @@
         const qrDisplay = document.getElementById('qrDisplay');
         const identity = document.getElementById('overlayIdentity');
         const timing = document.getElementById('overlayTiming');
+        const receipt = document.getElementById('overlayReceipt');
         const caption = document.getElementById('overlayCaption');
         let frameRevision = 0;
         let displayedUntil = Infinity;
@@ -100,14 +106,28 @@
             return parts ? Date.parse(parts[1] + (parts[2] || 'Z')) : NaN;
         }
 
-        function formatTiming(data) {
+        function utcTime(millis) {
+            return new Date(millis).toISOString().slice(11, 19) + ' UTC';
+        }
+
+        function formatTiming(timestamp, sequence) {
             const parts = [];
-            const issued = timestampMillis(data.timestamp);
+            const issued = timestampMillis(timestamp);
             if (Number.isFinite(issued)) {
-                parts.push(`Issued ${new Date(issued).toISOString().slice(11, 19)} UTC`);
+                parts.push(`Issued ${utcTime(issued)}`);
             }
-            if (Number.isSafeInteger(data.sequence_number) && data.sequence_number >= 0) {
-                parts.push(`#${data.sequence_number}`);
+            if (Number.isSafeInteger(sequence) && sequence >= 0) {
+                parts.push(receipt ? `Update ${sequence}` : `#${sequence}`);
+            }
+            return parts.join(' · ');
+        }
+
+        function formatReceipt(expires, algorithm, signature) {
+            const parts = [];
+            if (Number.isFinite(expires)) parts.push(`Expires ${utcTime(expires)}`);
+            if (['ecdsa', 'rsa'].includes(algorithm) && typeof signature === 'string'
+                && /^(?:[0-9a-f]{2})+$/i.test(signature)) {
+                parts.push(`${algorithm.toUpperCase()} signature`);
             }
             return parts.join(' · ');
         }
@@ -130,7 +150,11 @@
 
         qrlpLive.connect(async frame => {
             const data = frame.qr_data;
-            if (!data) return;
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+            const hidden = data._encrypted_fields ?? [];
+            if (!Array.isArray(hidden) || !hidden.every(field => typeof field === 'string')
+                || hidden.includes('expires_at')) return;
+            const publicField = field => hidden.includes(field) ? undefined : data[field];
             const expires = data.expires_at == null ? Infinity : timestampMillis(data.expires_at);
             if (!(expires > Date.now())) return;
             const image = qrlpLive.createImage(frame.qr_image);
@@ -144,16 +168,19 @@
             if (revision !== frameRevision || expires <= Date.now()) return;
             qrDisplay.replaceChildren(image);
             if (identity) {
-                const encrypted = data._encrypted_fields?.includes('user_data');
-                const title = !encrypted && data.user_data?.title;
-                const label = typeof title === 'string' && title ? title : data.event_id;
-                const publicIdentity = [label, data.issuer_id]
-                    .filter(value => typeof value === 'string' && value);
+                const user = publicField('user_data');
+                const label = typeof user?.title === 'string' && user.title ? user.title : publicField('event_id');
+                const issuer = publicField('issuer_id');
+                const publicIdentity = [];
+                if (typeof label === 'string' && label) publicIdentity.push(label);
+                if (typeof issuer === 'string' && issuer) publicIdentity.push(receipt ? `Issuer ${issuer}` : issuer);
                 identity.textContent = publicIdentity.join(' · ');
-                const message = data.user_data?.user_text;
-                caption.textContent = !encrypted && typeof message === 'string' ? message : '';
+                caption.textContent = typeof user?.user_text === 'string' ? user.user_text : '';
             }
-            if (timing) timing.textContent = formatTiming(data);
+            if (timing) timing.textContent = formatTiming(publicField('timestamp'), publicField('sequence_number'));
+            if (receipt) {
+                receipt.textContent = formatReceipt(expires, publicField('signature_algorithm'), publicField('digital_signature'));
+            }
             overlay.hidden = false;
             displayedUntil = expires;
             checkDisplayedExpiry();
