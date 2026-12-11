@@ -10,6 +10,8 @@
 
 The overlay receives updates through native Server-Sent Events. Add `?details=1` for a compact title or event label, issuer, and public caption. Use plain `/overlay` for the QR alone. The operator form and diagnostics are separate at `/viewer` and `/improve`.
 
+The overlay uses the browser clock to hide the current card at its declared `expires_at`, even when the producer stops generating frames while the event stream stays connected. A fresh frame displays the card again. Verify the scanned payload against the trusted issuer key to check its signature and freshness.
+
 ## Operating the display
 
 Use `qrlp live --interval 10` for a slower cadence. Larger payloads and higher error correction need denser symbols. Keep user input short and test the final output with representative devices. For payloads that do not fit a single symbol, explicitly use the chunk API and a receiver that can collect the parts. The standard OBS overlay displays one QR at a time.

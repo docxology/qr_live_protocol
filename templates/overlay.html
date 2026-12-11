@@ -84,18 +84,47 @@
         const identity = document.getElementById('overlayIdentity');
         const caption = document.getElementById('overlayCaption');
         let frameRevision = 0;
+        let displayedUntil = Infinity;
+        let expiryTimer;
+
+        function expiryMillis(value) {
+            if (value == null) return Infinity;
+            // QRLP emits ISO datetimes. Like the verifier, treat a missing offset as UTC.
+            const parts = typeof value === 'string' &&
+                /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)(Z|[+-]\d{2}:\d{2})?$/.exec(value);
+            return parts ? Date.parse(parts[1] + (parts[2] || 'Z')) : NaN;
+        }
+
+        function checkDisplayedExpiry() {
+            window.clearTimeout(expiryTimer);
+            if (displayedUntil === Infinity) return;
+            const remaining = displayedUntil - Date.now();
+            if (remaining <= 0) {
+                overlay.hidden = true;
+                displayedUntil = Infinity;
+            } else {
+                // Browsers accept timer delays up to a signed 32-bit millisecond count.
+                expiryTimer = window.setTimeout(checkDisplayedExpiry, Math.min(remaining, 2147483647));
+            }
+        }
+
+        document.addEventListener('visibilitychange', checkDisplayedExpiry);
+        window.addEventListener('pageshow', checkDisplayedExpiry);
 
         qrlpLive.connect(async frame => {
             const data = frame.qr_data;
+            if (!data) return;
+            const expires = expiryMillis(data.expires_at);
+            if (!(expires > Date.now())) return;
             const image = qrlpLive.createImage(frame.qr_image);
-            if (!data || !image) return;
+            if (!image) return;
             const revision = ++frameRevision;
             try {
                 await image.decode();
             } catch {
                 return;
             }
-            if (revision !== frameRevision) return;
+            if (revision !== frameRevision || expires <= Date.now()) return;
             qrDisplay.replaceChildren(image);
             if (identity) {
                 const encrypted = data._encrypted_fields?.includes('user_data');
@@ -108,10 +137,14 @@
                 caption.textContent = !encrypted && typeof message === 'string' ? message : '';
             }
             overlay.hidden = false;
+            displayedUntil = expires;
+            checkDisplayedExpiry();
         }, connected => {
             if (!connected) {
                 frameRevision++;
                 overlay.hidden = true;
+                displayedUntil = Infinity;
+                window.clearTimeout(expiryTimer);
             }
         });
     </script>
