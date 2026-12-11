@@ -95,7 +95,7 @@ The stamp command writes the calendar receipt for the exact bytes. Keep the orig
 
 ## REST API
 
-Default base URL is `http://localhost:8080`. Use `/overlay` for a transparent display-only OBS source, `/overlay?details=1` to include public labels, and `/viewer` for operator input. The other pages are `/`, `/admin`, and `/improve`.
+Default base URL is `http://localhost:8080`. Use `/overlay` for a transparent display-only OBS source, `/overlay?details=1` for public labels, or `/overlay?details=1&timing=1` to also show the displayed payload's UTC issue time and sequence number. Use `/viewer` for operator input. The other pages are `/`, `/admin`, and `/improve`.
 
 | Method and path | Request or response |
 | --- | --- |

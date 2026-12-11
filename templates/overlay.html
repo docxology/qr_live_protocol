@@ -33,6 +33,10 @@
             --details-space: calc(2.6em + 12px);
         }
 
+        #overlay.with-timing {
+            --details-space: calc(3.9em + 12px);
+        }
+
         #qrDisplay {
             box-sizing: border-box;
             aspect-ratio: 1;
@@ -68,12 +72,13 @@
     </style>
 </head>
 <body>
-    <main id="overlay"{% if show_details %} class="with-details"{% endif %} hidden>
+    <main id="overlay"{% if show_details %} class="with-details{% if show_timing %} with-timing{% endif %}"{% endif %} hidden>
         <div id="qrDisplay"></div>
         {% if show_details %}
         <footer id="overlayDetails">
             <p id="overlayIdentity"></p>
             <p id="overlayCaption"></p>
+            {% if show_timing %}<p id="overlayTiming"></p>{% endif %}
         </footer>
         {% endif %}
     </main>
@@ -82,17 +87,29 @@
         const overlay = document.getElementById('overlay');
         const qrDisplay = document.getElementById('qrDisplay');
         const identity = document.getElementById('overlayIdentity');
+        const timing = document.getElementById('overlayTiming');
         const caption = document.getElementById('overlayCaption');
         let frameRevision = 0;
         let displayedUntil = Infinity;
         let expiryTimer;
 
-        function expiryMillis(value) {
-            if (value == null) return Infinity;
+        function timestampMillis(value) {
             // QRLP emits ISO datetimes. Like the verifier, treat a missing offset as UTC.
             const parts = typeof value === 'string' &&
                 /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)(Z|[+-]\d{2}:\d{2})?$/.exec(value);
             return parts ? Date.parse(parts[1] + (parts[2] || 'Z')) : NaN;
+        }
+
+        function formatTiming(data) {
+            const parts = [];
+            const issued = timestampMillis(data.timestamp);
+            if (Number.isFinite(issued)) {
+                parts.push(`Issued ${new Date(issued).toISOString().slice(11, 19)} UTC`);
+            }
+            if (Number.isSafeInteger(data.sequence_number) && data.sequence_number >= 0) {
+                parts.push(`#${data.sequence_number}`);
+            }
+            return parts.join(' · ');
         }
 
         function checkDisplayedExpiry() {
@@ -114,7 +131,7 @@
         qrlpLive.connect(async frame => {
             const data = frame.qr_data;
             if (!data) return;
-            const expires = expiryMillis(data.expires_at);
+            const expires = data.expires_at == null ? Infinity : timestampMillis(data.expires_at);
             if (!(expires > Date.now())) return;
             const image = qrlpLive.createImage(frame.qr_image);
             if (!image) return;
@@ -136,6 +153,7 @@
                 const message = data.user_data?.user_text;
                 caption.textContent = !encrypted && typeof message === 'string' ? message : '';
             }
+            if (timing) timing.textContent = formatTiming(data);
             overlay.hidden = false;
             displayedUntil = expires;
             checkDisplayedExpiry();

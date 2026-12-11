@@ -10,6 +10,8 @@
 
 The overlay receives updates through native Server-Sent Events. Add `?details=1` for a compact title or event label, issuer, and public caption. Use plain `/overlay` for the QR alone. The operator form and diagnostics are separate at `/viewer` and `/improve`.
 
+Use `/overlay?details=1&timing=1` to add the displayed code's issue time in UTC and sequence number, for example `Issued 12:34:56 UTC · #1234`. This row updates with each decoded QR image. Each value appears when its field is available.
+
 The overlay uses the browser clock to hide the current card at its declared `expires_at`, even when the producer stops generating frames while the event stream stays connected. A fresh frame displays the card again. Verify the scanned payload against the trusted issuer key to check its signature and freshness.
 
 ## Operating the display
