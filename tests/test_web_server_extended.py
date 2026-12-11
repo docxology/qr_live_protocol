@@ -234,16 +234,22 @@ class TestQRLiveWebServerRoutes:
         client = web_server.app.test_client()
         plain = client.get("/overlay")
         with_details = client.get("/overlay?details=1")
-        assert plain.status_code == with_details.status_code == 200
+        with_timing = client.get("/overlay?details=1&timing=1")
+        without_details = client.get("/overlay?timing=1")
         assert b'id="overlayDetails"' not in plain.data
         assert b'id="overlayDetails"' in with_details.data
-        for response in (plain, with_details):
+        assert b'id="overlayTiming"' in with_timing.data
+        assert b'class="with-details with-timing"' in with_timing.data
+        for response in (plain, with_details, without_details):
+            assert b'id="overlayTiming"' not in response.data
+        for response in (plain, with_details, with_timing, without_details):
+            assert response.status_code == 200
             assert b'<form' not in response.data
             assert b'/api/user-data' not in response.data
             assert b'overlay-test-token' not in response.data
         assert client.post("/overlay", json={}).status_code == 405
 
-    @pytest.mark.parametrize("path", ["/", "/viewer", "/overlay", "/admin", "/improve"])
+    @pytest.mark.parametrize("path", ["/", "/viewer", "/overlay", "/overlay?details=1&timing=1", "/admin", "/improve"])
     def test_dashboard_scripts_use_the_response_nonce(self, web_server, path):
         response = web_server.app.test_client().get(path)
         policy = response.headers["Content-Security-Policy"]

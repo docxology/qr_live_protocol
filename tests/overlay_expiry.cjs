@@ -9,6 +9,7 @@ const script = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)[1];
 const start = Date.parse('2026-01-10T12:00:00Z');
 const overlay = {hidden: true};
 const display = {replaceChildren(image) { this.image = image; }};
+const timing = {textContent: ''};
 const timers = new Map();
 const listeners = {};
 let now = start;
@@ -17,9 +18,9 @@ let receive, connection;
 const listen = (name, callback) => { listeners[name] = callback; };
 
 vm.runInNewContext(script, {
-    Date: {now: () => now, parse: Date.parse},
+    Date: class extends Date { static now() { return now; } },
     document: {
-        getElementById: id => ({overlay, qrDisplay: display})[id],
+        getElementById: id => ({overlay, qrDisplay: display, overlayTiming: timing})[id],
         addEventListener: listen,
     },
     window: {
@@ -36,8 +37,8 @@ vm.runInNewContext(script, {
     },
 });
 
-function frame(expires, decode = async () => {}) {
-    return receive({qr_data: {expires_at: expires}, qr_image: {decode}});
+function frame(expires, decode = async () => {}, data = {}) {
+    return receive({qr_data: {expires_at: expires, ...data}, qr_image: {decode}});
 }
 function nextExpiry() {
     assert.equal(timers.size, 1, 'a visible expiring card needs an expiry timer');
@@ -80,12 +81,17 @@ async function testExpiry() {
     assert.equal(overlay.hidden, true);
 
     // A slower old decode cannot replace a newer card or give it the old expiry.
-    const oldDecode = frame('2026-01-10T12:00:06Z', () => new Promise(resolve => { finish = resolve; }));
-    await frame('2026-01-10T12:00:07Z');
+    const oldDecode = frame('2026-01-10T12:00:06Z', () => new Promise(resolve => { finish = resolve; }),
+        {timestamp: '2026-01-10T12:00:01Z', sequence_number: 41});
+    assert.equal(timing.textContent, '');
+    await frame('2026-01-10T12:00:07Z', undefined,
+        {timestamp: '2026-01-10T13:00:02.123456+01:00', sequence_number: 42});
+    assert.equal(timing.textContent, 'Issued 12:00:02 UTC · #42');
     const newerImage = display.image;
     finish();
     await oldDecode;
     assert.equal(display.image, newerImage);
+    assert.equal(timing.textContent, 'Issued 12:00:02 UTC · #42');
     assert.equal([...timers.values()][0].at, start + 7000);
 
     // Missing/null expiry keeps the legacy card until disconnect or replacement.
@@ -102,4 +108,18 @@ async function testExpiry() {
     assert.equal(overlay.hidden, true);
 }
 
-testExpiry().catch(error => { console.error(error); process.exitCode = 1; });
+async function testTimingFields() {
+    for (const [data, expected] of [
+        [{timestamp: '2026-01-10T12:34:56'}, 'Issued 12:34:56 UTC'],
+        [{timestamp: 'bad', sequence_number: 0}, '#0'],
+        [{timestamp: '2026-01-10T00:30:01+01:00', sequence_number: '20'}, 'Issued 23:30:01 UTC'],
+        [{sequence_number: Number.MAX_SAFE_INTEGER + 1}, ''],
+        [{sequence_number: -2}, ''],
+        [{}, ''],
+    ]) {
+        await frame(undefined, undefined, data);
+        assert.equal(timing.textContent, expected);
+    }
+}
+
+testExpiry().then(testTimingFields).catch(error => { console.error(error); process.exitCode = 1; });
