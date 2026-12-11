@@ -525,10 +525,13 @@ class QRLiveWebServer:
         @self.app.get('/overlay')
         def overlay():
             """Transparent, display-only QR page for OBS Browser Sources."""
+            details = request.args.get("details") == "1"
+            timing = details and request.args.get("timing") == "1"
             return render_template(
                 'overlay.html',
-                show_details=request.args.get("details") == "1",
-                show_timing=request.args.get("timing") == "1",
+                show_details=details,
+                show_timing=timing,
+                show_receipt=timing and request.args.get("receipt") == "1",
             )
 
         @self.app.route('/admin')

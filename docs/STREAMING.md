@@ -12,6 +12,8 @@ The overlay receives updates through native Server-Sent Events. Add `?details=1`
 
 Use `/overlay?details=1&timing=1` to add the displayed code's issue time in UTC and sequence number, for example `Issued 12:34:56 UTC · #1234`. This row updates with each decoded QR image. Each value appears when its field is available.
 
+Use `/overlay?details=1&timing=1&receipt=1` for a camera overlay that names the issuer, labels the sequence as `Update 1234`, and shows the payload's expiry and declared signature scheme, for example `Expires 12:35:26 UTC · ECDSA signature`. The scheme appears when the payload contains a digital signature and declares a supported algorithm. To authenticate the payload, scan the QR and run the verifier with the issuer's public pin.
+
 The overlay uses the browser clock to hide the current card at its declared `expires_at`, even when the producer stops generating frames while the event stream stays connected. A fresh frame displays the card again. Verify the scanned payload against the trusted issuer key to check its signature and freshness.
 
 ## Operating the display

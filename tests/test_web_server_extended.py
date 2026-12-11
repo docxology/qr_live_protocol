@@ -249,7 +249,10 @@ class TestQRLiveWebServerRoutes:
             assert b'overlay-test-token' not in response.data
         assert client.post("/overlay", json={}).status_code == 405
 
-    @pytest.mark.parametrize("path", ["/", "/viewer", "/overlay", "/overlay?details=1&timing=1", "/admin", "/improve"])
+    @pytest.mark.parametrize("path", [
+        "/", "/viewer", "/overlay", "/overlay?details=1&timing=1",
+        "/overlay?details=1&timing=1&receipt=1", "/admin", "/improve",
+    ])
     def test_dashboard_scripts_use_the_response_nonce(self, web_server, path):
         response = web_server.app.test_client().get(path)
         policy = response.headers["Content-Security-Policy"]
@@ -266,6 +269,17 @@ class TestQRLiveWebServerRoutes:
             assert "https://cdnjs.cloudflare.com" not in html
         if path == "/viewer":
             assert "/api/user-data" in html
+
+    @pytest.mark.parametrize(
+        ("query", "enabled"),
+        [("details=1&timing=1&receipt=1", True), ("details=1&timing=1", False),
+         ("details=1&receipt=1", False), ("timing=1&receipt=1", False), ("receipt=1", False)],
+    )
+    def test_receipt_requires_details_and_timing(self, web_server, query, enabled):
+        response = web_server.app.test_client().get(f"/overlay?{query}")
+        assert response.status_code == 200
+        assert (b'id="overlayReceipt"' in response.data) == enabled
+        assert (b'class="with-details with-timing with-receipt"' in response.data) == enabled
 
     def test_admin_route(self, web_server):
         client = web_server.app.test_client()
