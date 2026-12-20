@@ -7,6 +7,7 @@
 | [Installation](INSTALLATION.md) | Locked uv, pip, optional dependencies and wheel builds. |
 | [Configuration](CONFIGURATION.md) | Settings, offline operation and overrides. |
 | [Streaming integration](STREAMING.md) | OBS setup, controls and troubleshooting. |
+| [Optical delivery](OPTICAL_DELIVERY.md) | Simulated drops, update timing, and recording checks. |
 | [API reference](API.md) | Python, async, HTTP, Socket.IO and CLI. |
 | [Security and trust](../SECURITY.md) | Verification boundaries and operating guidance. |
 | [FAQ](FAQ.md) | Common installation and verification questions. |
