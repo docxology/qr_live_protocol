@@ -1,64 +1,23 @@
-# QRLP TODO — Upcoming Improvements
+# QRLP project backlog
 
-Last updated: 2026-10-25
-Current version: from pyproject.toml (`grep '^version' pyproject.toml` -> 1.6.0; CHANGELOG.md carries 1.5.0 and 1.6.0 entries)
-Test suite / coverage: NOT restated here — canonical source is a live run (`python -m pytest tests/ --no-cov -q | tail -1`); README badge states last-verified numbers
+Use the [changelog](../CHANGELOG.md) for release history and
+[contributing guide](CONTRIBUTING.md#testing) for the current test command.
+The package version is declared in [pyproject.toml](../pyproject.toml).
+Check the version with `python setup.py --version` or `qrlp --version`.
+The [security policy](../SECURITY.md) explains how to report a vulnerability.
 
----
-
-## Completed (this pass — v1.6.0 optical-delivery hardening)
-
-### Major
-- [x] **High-fps dynamic optical throughput optimization** —
-  `src/optical_throughput.py`: dynamic frame cadence (`adapt`, floor/ceiling),
-  payload symbol reuse (per-payload cache), batch pre-encode + bounded FIFO
-  drain, latency averaging, and a performance report. 99% coverage.
-- [x] **Fault-tolerant frame recovery algorithms** —
-  `src/frame_recovery.py`: receiver-side re-ordering, gap detection, gap
-  recovery within a retransmission window, unrecoverable-gap stream resets,
-  and isolateable stats snapshots. 100% coverage.
-- [x] **End-to-end live simulator suite** —
-  `src/live_simulator.py` + `qrlp simulate-live`: deterministic optical
-  channel model (drop/reorder), wires throughput controller + frame recovery
-  into a full delivery loop, emits JSON/human reports. 97% coverage.
-  Tests: `tests/test_live_simulator.py`, `tests/test_optical_throughput.py`,
-  `tests/test_frame_recovery.py`, plus CLI integration tests.
-
-### Medium
-- [x] **Extended key rotation mechanisms** —
-  `KeyManager.archive_key` / `KeyManager.rotate_signing_key` (archive instead
-  of destroy) and `qrlp keys rotate --archive-dir/--trust-store/--issuer` for
-  continued verification of previously signed QRs.
-- [x] **Stream error resilience** —
-  `tests/test_async_core_resilience.py` exercising batch partial-failure,
-  stream cancellation/data/callback errors, live-gen start/stop, network
-  degradation, and performance optimization paths.
-- [x] **WebSocket protocol benchmarks** —
-  `QRLiveWebServer.benchmark_websocket_throughput` (in-process, no network)
-  and `qrlp benchmark-ws --iterations N [--json-output]`.
-
-### Minor
-- [x] Typing annotations: implicit-Optional `= None` → `= None` in
-  `core.py`/`async_core.py`; added `from __future__ import annotations` and
-  forward-ref annotations where forward class references were unresolved.
-- [x] CLI formatting + lint: new `simulate-live` / `benchmark-ws` commands;
-  `ruff` config added to `pyproject.toml`; whole tree now passes
-  `uv run ruff check` clean; upgraded `examples/`, `main.py`, `run_all.py`,
-  and tests to pass lint (removed dead/malformed demo code).
-- [x] Documentation: README + docs/API.md sections for recovery, throughput,
-  simulator, and key-rotation trust continuity.
-
----
+The dated maintenance notes and previous checklist are available in the
+[historical backlog snapshot](https://github.com/docxology/qr_live_protocol/blob/713c7162638399f5d1dfa95c34e3b6ef895ae5e4/docs/TODO.md).
 
 ## Minor Improvements
 
 ### Documentation
-- [ ] Add a dedicated `docs/OPTICAL_DELIVERY.md` guide with latency/fps tuning.
-- [ ] Document `benchmark-ws` percentile interpretation and CI usage.
+- [ ] Add a reproducible CI job for the in-process benchmark described in the
+      [optical delivery guide](OPTICAL_DELIVERY.md).
 - [ ] Add a "key rotation runbook" (rotate → archive → trust store → verify).
 
 ### Typing & Tooling
-- [ ] Run `mypy --strict` and close remaining gaps (new modules already typed).
+- [ ] Run `mypy --strict` and address the reported type errors.
 - [ ] Add more typing annotations to `examples/` and `run_all.py`.
 - [ ] Enforce `ruff` + import sorting in CI via a lint job.
 
@@ -120,45 +79,5 @@ Test suite / coverage: NOT restated here — canonical source is a live run (`py
 ---
 
 ## Security Backlog
-- [ ] Add SECURITY.md and Dependabot + CodeQL/Snyk scanning.
+- [ ] Add automated dependency and code scanning.
 - [ ] Add QR revocation + decentralized identity (DIDs / verifiable credentials).
-
----
-## Agent-ergonomics pass (2026-08-31) — findings from cold-start audit
-
-All items below were implemented in that pass (doc-only) unless marked deferred.
-(The dated session log was removed in `e1aa401`; its content is in git history.)
-
-### Medium
-- [x] **Version ambiguity** — resolved 2026-10-25: pyproject.toml, `src.__version__`,
-  the `qrlp --version` option, setup.py, README, and docs/INDEX.md all report 1.6.0,
-  and CHANGELOG.md now carries 1.5.0 and 1.6.0 entries. Files: `TODO.md`,
-  `pyproject.toml`, `CHANGELOG.md`.
-- [x] **Test-count/coverage fact-class duplicated** (README badge, README prose,
-  TODO header, AGENTS.md) — TODO/AGENTS now link to a live-run command;
-  README prose carries the "last verified at v1.5.0" dating. Files: `README.md`,
-  `TODO.md`, `AGENTS.md`.
-- [x] **Transient root summaries unmarked** — IMPROVEMENTS_SUMMARY.md,
-  IMPLEMENTATION_SUMMARY.md, ASSESSMENT.md, RELEASE_NOTES_v1.5.0.txt now carry
-  historical-snapshot headers; entry docs never linked them (verified).
-
-### Minor
-- [x] `docs/INDEX.md` stale "Last Updated: January 2025" — dated 2026-08-31 with
-  verification path; duplicated command/URL/file quick-reference blocks replaced
-  with links to canonical README sections. Files: `docs/INDEX.md`.
-- [x] README Testing prose "All tests use mocked network calls" blanket claim —
-  softened to scoped, accurate statement. Files: `README.md`.
-- [x] AGENTS.md verify line lacked dating/verification path — fixed.
-  Files: `AGENTS.md`. (Note: AGENTS.md was untracked at dispatch — pre-existing
-  local state, not committed by this pass.)
-
-### Deferred
-- [ ] **Add CI lint job** (pre-existing TODO entry, out of scope this pass: CI
-  config edits are excluded by the shared frame).
-- [ ] **Full fresh pytest verification of badge counts** — deferred: full-suite
-  run on the external drive exceeded the lane time budget (collection alone
-  >280s). Human check: `python -m pytest tests/ --no-cov -q | tail -1`.
-
-## Workflowz review — 2026-11-10
-
-Coverage note: no concrete, behaviorally actionable improvement survived this bounded review. Read the supplied project guidance, README, existing TODO, packaging/dependency configuration, compatibility launchers, and 20 source excerpts; this was not a full-tree review (75 source candidates, 121 files total), and no tests or runtime probes were executed. Exception-only classes, optional-dependency compatibility paths, and explicitly logged offline/provider fallbacks were not treated as defects without behavioral evidence. Re-review on a concrete failure or relevant source change.

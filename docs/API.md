@@ -82,7 +82,7 @@ images = [generator.generate_qr_image(part) for part in parts]
 assert generator.reassemble_chunked_payloads(list(reversed(parts))) == "example payload" * 200
 ```
 
-`generate_qr_image()` raises `QRDataTooLargeError` when a single code cannot fit. Chunk envelopes include group identity, index, total count, and payload digest. Recovery checks completeness and integrity; pass the reassembled QR wire data through normal verification for issuer authenticity. `FrameRecoveryController` separately tracks short delivery gaps and late frames. `LiveSimulator` exercises these delivery conditions with a seeded model.
+`generate_qr_image()` raises `QRDataTooLargeError` when a single code cannot fit. Chunk envelopes include group identity, index, total count, and payload digest. Recovery checks completeness and integrity; pass the reassembled QR wire data through normal verification for issuer authenticity. `FrameRecoveryController` separately tracks short delivery gaps and late frames. `LiveSimulator` exercises these delivery conditions with a seeded model. The [optical delivery guide](OPTICAL_DELIVERY.md) shows how to run the simulator and interpret its report.
 
 ### OpenTimestamps
 
