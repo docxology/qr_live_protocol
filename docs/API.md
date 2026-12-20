@@ -101,8 +101,8 @@ The optional `/overlay?details=1&timing=1&receipt=1` view labels the issuer and 
 
 | Method and path | Request or response |
 | --- | --- |
-| `GET /api/qr/current` | Current `{qr_data, qr_json, qr_image, timestamp}` snapshot. `qr_json` is exact wire text; `qr_data` is the parsed object. Image is a data URL; returns 404 before the first frame. |
-| `GET /api/qr/events` | Server-Sent Events carrying the same snapshot; delivered as default `message` events. |
+| `GET /api/qr/current` | Current [QR snapshot](#qr-snapshots) as JSON. |
+| `GET /api/qr/events` | Server-Sent Events carrying [QR snapshots](#qr-snapshots). |
 | `GET /api/status` | Listener and client counters. |
 | `POST /api/verify` | JSON object `{"qr_data":"<wire JSON text>"}`. Returns the verification result plus request metadata. |
 | `GET /api/improve/status` | Feature and service status, without admin credentials. |
@@ -112,12 +112,38 @@ The optional `/overlay?details=1&timing=1&receipt=1` view labels the issuer and 
 
 Protected mutation endpoints accept `X-QRLP-Admin-Token` or `Authorization: Bearer ...`. Treat API request errors separately from a completed verification result with `valid: false`.
 
+### QR snapshots
+
+| Field | Content |
+| --- | --- |
+| `qr_data` | Parsed object for inspecting fields in a viewer. |
+| `qr_json` | Exact wire JSON text encoded in the frame. Use it for verification. |
+| `qr_image` | Base64 image data URL with MIME type `image/png` or `image/jpeg`. |
+| `timestamp` | Server publication time in UTC. If unavailable, this falls back to the QR timestamp. |
+
+A snapshot pairs the image and the wire text for the same frame. When
+checking an image decode, compare it with `qr_json` from that same snapshot.
+
+`GET /api/qr/current` returns `200` and `Cache-Control: no-store` when a
+frame is available. Before the first frame it returns `404` with
+`{"error":"No QR data available"}`.
+
+`GET /api/qr/events` returns `text/event-stream` and
+`Cache-Control: no-store`. It sends the current snapshot if available,
+then sends the latest frame as default `message` events with one JSON
+snapshot per `data:` record. During idle periods it sends heartbeat
+comments. The server sends no event IDs or retry interval. Reconnection
+starts from the current snapshot, so clients should expect to miss
+intermediate frames. The bundled browser pages also retry after five
+seconds if their `EventSource` closes. If stream capacity is reached, the
+endpoint returns `503` with `{"error":"Too many active QR streams"}`.
+
 ## Socket.IO API
 
 The Socket.IO server uses the default namespace and path. Connect using a compatible client; the included browser pages use the SSE route instead.
 
-- `qr_update`: same snapshot as the HTTP endpoint; sent on connection and as updates arrive.
-- `request_qr_update`: request the current snapshot on this connection.
+- `qr_update` delivers the same snapshot as HTTP. The server sends it on connection if a frame exists, then as updates arrive.
+- `request_qr_update` asks for the current snapshot on this connection. There is no snapshot event until a frame exists.
 - `update_user_data`: submit `user_text` and, when required, `admin_token`.
 - `user_data_updated` and `user_data_error`: success broadcast and caller error events.
 
