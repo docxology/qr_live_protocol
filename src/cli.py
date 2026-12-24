@@ -12,6 +12,7 @@ import sys
 import time
 from copy import deepcopy
 from pathlib import Path
+from typing import Any, cast
 
 import click
 
@@ -20,6 +21,7 @@ from .config import QRLPConfig, TimeSettings
 from .core import QRLiveProtocol
 from .frame_recovery import FrameRecoveryConfig
 from .live_simulator import LiveSimulator, OpticalChannelModel
+from .logging_config import configure_logging
 from .optical_throughput import ThroughputConfig
 from .serializer import QRSerializer
 from .time_stamper import TimeStamper
@@ -34,7 +36,7 @@ from .web_server import QRLiveWebServer
               help='Configuration file path (JSON or YAML)')
 @click.option('--debug', '-d', is_flag=True, help='Enable debug mode')
 @click.pass_context
-def cli(ctx, config, debug):
+def cli(ctx: Any, config: str | None, debug: bool) -> None:
     """
     QR Live Protocol (QRLP) - Generate live, verifiable QR codes for streaming.
 
@@ -47,16 +49,24 @@ def cli(ctx, config, debug):
         settings = QRLPConfig.from_file(config) if config else QRLPConfig.from_env()
         if config and settings.security_settings.encryption_key is None:
             settings.security_settings.encryption_key = os.getenv('QRLP_ENCRYPTION_KEY') or None
+        if config and settings.security_settings.hmac_key is None:
+            settings.security_settings.hmac_key = os.getenv('QRLP_HMAC_KEY') or None
     except (OSError, ValueError, ImportError) as exc:
         raise click.ClickException(str(exc)) from exc
 
     if debug:
         settings.logging_settings.level = 'DEBUG'
         settings.web_settings.debug = True
+
+    try:
+        configure_logging(settings.logging_settings)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(f"Could not configure logging: {exc}") from exc
+
     ctx.obj['config'] = settings
 
 
-def _live_options(command):
+def _live_options(command: Any) -> Any:
     """Share the same CLI overrides for both browser entry points."""
     for option in (
         click.option('--identity-file', type=click.Path(dir_okay=False), help='Identity file path'),
@@ -72,7 +82,14 @@ def _live_options(command):
 @cli.command()
 @_live_options
 @click.pass_obj
-def live(obj, port, host, interval, no_browser, identity_file):
+def live(
+    obj: Any,
+    port: int | None,
+    host: str | None,
+    interval: float | None,
+    no_browser: bool,
+    identity_file: str | None,
+) -> None:
     """Start live QR generation and display."""
     _serve_live(obj['config'], port, host, interval, no_browser, identity_file, dashboard=False)
 
@@ -80,12 +97,28 @@ def live(obj, port, host, interval, no_browser, identity_file):
 @cli.command()
 @_live_options
 @click.pass_obj
-def dashboard(obj, port, host, interval, no_browser, identity_file):
+def dashboard(
+    obj: Any,
+    port: int | None,
+    host: str | None,
+    interval: float | None,
+    no_browser: bool,
+    identity_file: str | None,
+) -> None:
     """Start live QR generation and open the improvement dashboard."""
     _serve_live(obj['config'], port, host, interval, no_browser, identity_file, dashboard=True)
 
 
-def _serve_live(config, port, host, interval, no_browser, identity_file, *, dashboard):
+def _serve_live(
+    config: QRLPConfig,
+    port: int | None,
+    host: str | None,
+    interval: float | None,
+    no_browser: bool,
+    identity_file: str | None,
+    *,
+    dashboard: bool,
+) -> None:
     web = config.web_settings
     if port is not None:
         web.port = port
@@ -150,19 +183,19 @@ def _serve_live(config, port, host, interval, no_browser, identity_file, *, dash
 @click.option('--trust-record-output', type=click.Path(), help='Write JSON trust store for this QR issuer/key')
 @click.pass_context
 def generate(
-    ctx,
-    output,
-    format,
-    style,
-    include_text,
-    user_data,
-    sign,
-    encrypt,
-    key_id,
-    issuer_id,
-    public_key_output,
-    trust_record_output,
-):
+    ctx: Any,
+    output: str | None,
+    format: str,
+    style: str | None,
+    include_text: bool,
+    user_data: str | None,
+    sign: bool | None,
+    encrypt: bool | None,
+    key_id: str | None,
+    issuer_id: str | None,
+    public_key_output: str | None,
+    trust_record_output: str | None,
+) -> None:
     """Generate a single QR code with current verification data."""
     config = ctx.obj['config']
     if issuer_id:
@@ -208,8 +241,13 @@ def generate(
                 click.echo(f"✓ Public key saved to: {public_key_output}")
             if trust_record_output:
                 trust_store = TrustStore()
+                trusted_key_id = qr_data.signing_key_id
+                trusted_issuer = qr_data.issuer_id
+                trusted_algorithm = qr_data.signature_algorithm
+                if trusted_key_id is None or trusted_issuer is None or trusted_algorithm is None:
+                    raise click.ClickException("QR generation did not include complete signing metadata")
                 trust_store.add_public_key(
-                    qr_data.issuer_id, qr_data.signing_key_id, public_key, qr_data.signature_algorithm,
+                    trusted_issuer, trusted_key_id, public_key, trusted_algorithm,
                 )
                 trust_store.to_file(trust_record_output)
                 click.echo(f"✓ Trust store saved to: {trust_record_output}")
@@ -257,20 +295,20 @@ def generate(
 @click.option('--verbose', '-v', is_flag=True, help='Show raw verification JSON after summary')
 @click.pass_context
 def verify(
-    ctx,
-    qr_data,
-    input_file,
-    batch,
-    tolerance,
-    public_key,
-    trust_store,
-    issuer,
-    key_id,
-    algorithm,
-    json_output,
-    strict,
-    verbose,
-):
+    ctx: Any,
+    qr_data: str | None,
+    input_file: str | None,
+    batch: bool,
+    tolerance: float | None,
+    public_key: str | None,
+    trust_store: str | None,
+    issuer: str | None,
+    key_id: str | None,
+    algorithm: str,
+    json_output: bool,
+    strict: bool,
+    verbose: bool,
+) -> None:
     """Verify a QR code's data and authenticity."""
     config = ctx.obj['config']
     if tolerance is not None:
@@ -290,10 +328,14 @@ def verify(
             qrlp.trust_store = TrustStore.from_file(trust_store)
 
         if batch:
+            if input_file is None:
+                raise click.UsageError("--batch requires --file")
             payloads = QRSerializer.deserialize(Path(input_file).read_text(encoding='utf-8'))
             if not isinstance(payloads, list):
                 raise click.ClickException("--batch file must contain a JSON array")
             if public_key:
+                if issuer is None or key_id is None:
+                    raise click.UsageError("--batch --public-key requires explicit --issuer and --key-id")
                 qrlp.trust_store.add_public_key_file(issuer, key_id, public_key, algorithm)
             results = [
                 qrlp.verify_qr_data(payload if isinstance(payload, str) else json.dumps(payload))
@@ -335,7 +377,7 @@ def verify(
         raise click.ClickException(f"Error verifying QR code: {exc}") from exc
 
 
-def _show_verification(result, verbose):
+def _show_verification(result: dict[str, Any], verbose: bool) -> None:
     click.echo("Verification Results:")
     click.echo(f"  Valid JSON: {'✓' if result['valid_json'] else '✗'}")
     if result['valid_json']:
@@ -355,7 +397,7 @@ def _show_verification(result, verbose):
 
 
 @cli.group()
-def keys():
+def keys() -> None:
     """Manage QRLP signing keys."""
 
 
@@ -365,7 +407,13 @@ def keys():
 @click.option('--purpose', type=str, default='qr_signing')
 @click.option('--public-key-output', type=click.Path(), help='Write generated public key PEM')
 @click.pass_context
-def keys_generate(ctx, algorithm, key_size, purpose, public_key_output):
+def keys_generate(
+    ctx: Any,
+    algorithm: str,
+    key_size: int | None,
+    purpose: str,
+    public_key_output: str | None,
+) -> None:
     """Generate a signing key pair."""
     qrlp = QRLiveProtocol(ctx.obj['config'])
     public_key, _private_key = qrlp.key_manager.generate_keypair(
@@ -382,7 +430,7 @@ def keys_generate(ctx, algorithm, key_size, purpose, public_key_output):
 
 @keys.command("list")
 @click.pass_context
-def keys_list(ctx):
+def keys_list(ctx: Any) -> None:
     """List local signing keys."""
     qrlp = QRLiveProtocol(ctx.obj['config'])
     keys_info = qrlp.key_manager.list_keys()
@@ -401,7 +449,7 @@ def keys_list(ctx):
 @click.argument('key_id', type=str)
 @click.option('--output', '-o', type=click.Path(), required=True)
 @click.pass_context
-def keys_export_public(ctx, key_id, output):
+def keys_export_public(ctx: Any, key_id: str, output: str) -> None:
     """Export a local key's public PEM."""
     qrlp = QRLiveProtocol(ctx.obj['config'])
     public_key = qrlp.key_manager.export_public_key(key_id)
@@ -420,8 +468,16 @@ def keys_export_public(ctx, key_id, output):
 @click.option('--trust-store', type=click.Path(), help='Add the old public key to this trust store for continued verification')
 @click.option('--issuer', type=str, help='Trusted issuer ID (required with --trust-store)')
 @click.pass_context
-def keys_rotate(ctx, key_id, algorithm, key_size, public_key_output,
-                archive_dir, trust_store, issuer):
+def keys_rotate(
+    ctx: Any,
+    key_id: str,
+    algorithm: str,
+    key_size: int | None,
+    public_key_output: str | None,
+    archive_dir: str | None,
+    trust_store: str | None,
+    issuer: str | None,
+) -> None:
     """Rotate a signing key: generate a new key pair and archive the old one.
 
     The old key is archived (not destroyed) so previously signed QRs remain
@@ -462,13 +518,15 @@ def keys_rotate(ctx, key_id, algorithm, key_size, public_key_output,
     if store is not None:
         if not old_public:
             raise click.ClickException("Could not read old key public material")
+        if issuer is None or trust_store is None:
+            raise click.ClickException("--issuer and --trust-store are required to write a trust store")
         store.add_public_key(issuer, key_id, old_public, keypair.algorithm)
         store.to_file(trust_store)
         click.echo(f"✓ Old public key added to trust store: {trust_store}")
 
 
 @cli.group()
-def trust():
+def trust() -> None:
     """Manage JSON trust stores for external verification."""
 
 
@@ -478,7 +536,13 @@ def trust():
 @click.option('--public-key', required=True, type=click.Path(exists=True), help='Public key PEM')
 @click.option('--algorithm', type=click.Choice(['rsa', 'ecdsa']), default='rsa')
 @click.option('--store', required=True, type=click.Path(), help='Trust store JSON to create/update')
-def trust_add(issuer, key_id, public_key, algorithm, store):
+def trust_add(
+    issuer: str,
+    key_id: str,
+    public_key: str,
+    algorithm: str,
+    store: str,
+) -> None:
     """Add an issuer public key to a trust store."""
     if store and click.format_filename(store):
         try:
@@ -495,7 +559,7 @@ def trust_add(issuer, key_id, public_key, algorithm, store):
 
 @trust.command("list")
 @click.argument('store', type=click.Path(exists=True))
-def trust_list(store):
+def trust_list(store: str) -> None:
     """List trusted issuer public keys in a trust store."""
     trust_store = TrustStore.from_file(store)
     if len(trust_store) == 0:
@@ -512,7 +576,7 @@ def trust_list(store):
 @click.option('--format', '-f', type=click.Choice(['json', 'yaml']),
               default='json', help='Configuration format')
 @click.pass_context
-def config_init(ctx, output, format):
+def config_init(ctx: Any, output: str, format: str) -> None:
     """Initialize a new configuration file with defaults."""
     config = QRLPConfig().to_dict()
     try:
@@ -534,7 +598,7 @@ def config_init(ctx, output, format):
 @cli.command()
 @click.option('--json-output', is_flag=True, help='Output status as JSON')
 @click.pass_context
-def status(ctx, json_output):
+def status(ctx: Any, json_output: bool) -> None:
     """Show current QRLP status and statistics."""
     config = ctx.obj['config']
 
@@ -585,7 +649,7 @@ def status(ctx, json_output):
 @click.argument('file_path', type=click.Path(exists=True))
 @click.option('--alias', '-a', type=str, help='Alias for the file')
 @click.pass_context
-def add_file(ctx, file_path, alias):
+def add_file(ctx: Any, file_path: str, alias: str | None) -> None:
     """Add a file to the identity for verification."""
     config = ctx.obj['config']
 
@@ -610,7 +674,7 @@ def add_file(ctx, file_path, alias):
 @cli.command()
 @click.argument('config_path', type=click.Path(exists=True))
 @click.pass_context
-def config_validate(ctx, config_path):
+def config_validate(ctx: Any, config_path: str) -> None:
     """Validate a configuration file without starting QRLP."""
     try:
         config = QRLPConfig.from_file(config_path)
@@ -643,7 +707,13 @@ def config_validate(ctx, config_path):
 @click.option('--signing-key', type=click.Path(),
               hidden=True)
 @click.option('--json-output', is_flag=True, help='Output result as JSON')
-def stamp(qr_json_file: str, proof_dir: str, server: str, signing_key: str, json_output: bool) -> None:
+def stamp(
+    qr_json_file: str,
+    proof_dir: str,
+    server: str,
+    signing_key: str | None,
+    json_output: bool,
+) -> None:
     """Stamp a QR JSON file with OpenTimestamps.
 
     Submits a commitment to the exact file bytes and saves the calendar's
@@ -720,16 +790,16 @@ def verify_ots(qr_json_file: str, proof_file: str, tolerance: int, json_output: 
         sys.exit(1)
 
 
-def _parse_user_data(user_data):
+def _parse_user_data(user_data: str | None) -> dict[str, Any] | None:
     if not user_data:
         return None
     parsed = QRSerializer.deserialize(user_data)
     if not isinstance(parsed, dict):
         raise click.ClickException("--user-data must be a JSON object")
-    return parsed
+    return cast(dict[str, Any], parsed)
 
 
-def _load_qr_data_argument(qr_data, input_file=None) -> str:
+def _load_qr_data_argument(qr_data: str | None, input_file: str | None = None) -> str:
     if input_file:
         with open(input_file, encoding='utf-8') as f:
             return f.read()
@@ -757,7 +827,13 @@ def _write_bytes(path: str, data: bytes) -> None:
               help='PRNG seed for a deterministic simulation')
 @click.option('--json-output', is_flag=True,
               help='Output the report as JSON')
-def simulate_live(frames, drop_rate, reorder_rate, seed, json_output):
+def simulate_live(
+    frames: int,
+    drop_rate: float,
+    reorder_rate: float,
+    seed: int | None,
+    json_output: bool,
+) -> None:
     """Run an end-to-end live streaming simulation (no hardware required)."""
     try:
         sim = LiveSimulator(
@@ -782,7 +858,7 @@ def simulate_live(frames, drop_rate, reorder_rate, seed, json_output):
               help='Number of simulated WebSocket client updates (default: 100)')
 @click.option('--json-output', is_flag=True, help='Output results as JSON')
 @click.pass_context
-def benchmark_ws(ctx, iterations, json_output):
+def benchmark_ws(ctx: Any, iterations: int, json_output: bool) -> None:
     """Benchmark WebSocket QR-update throughput (in-process, no network)."""
     config = deepcopy(ctx.obj['config'])
     config.time_settings.time_servers = []

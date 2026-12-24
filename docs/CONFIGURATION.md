@@ -46,10 +46,14 @@ Generate a complete template with `config-init`. This smaller example disables e
 | `identity_settings` | Optional identity file, hash algorithm, and which local details are used to calculate the identity fingerprint. |
 | `web_settings` | Host, port, auto-open, optional CORS origin list, admin token, and request rate limit. Keep the default loopback binding for OBS on the same machine. |
 | `verification_settings` | Time drift, optional blockchain/time-source checks, and replay-window settings. Replay memory is per verifier process. |
-| `security_settings` | Issuer/event, signing algorithm and key ID, private key directory, signed expiry, optional field encryption and its shared key. If `qr_ttl_seconds` is unset, the producer uses its own `max_time_drift` rounded down to whole seconds. |
-| `logging_settings` | Level and file rotation settings for application logging. |
+| `security_settings` | Issuer/event, signing algorithm and key ID, private key directory, signed expiry, optional field encryption and its shared key, and an optional shared HMAC secret. If `qr_ttl_seconds` is unset, the producer uses its own `max_time_drift` rounded down to whole seconds. |
+| `logging_settings` | Level and file rotation settings for application logging. The CLI applies these settings at startup; embedded library callers configure Python logging themselves. |
 
 For encrypted CLI output, use `qrlp generate --encrypt --sign` and supply a key encoded as exactly 64 hexadecimal characters (32 bytes) via `QRLP_ENCRYPTION_KEY` or `security_settings.encryption_key`. Provide the same AES key and a trusted signing public key to the verifier. Keep the AES key out of version control and command-line arguments. The Python API can also accept an injected encryptor. The shared key is separate from issuer signing keys and local HMAC state.
+
+Payload integrity HMACs are checked against a shared secret. Configure the same `security_settings.hmac_key` (or `QRLP_HMAC_KEY`) for the producing and verifying processes to get cross-process HMAC verification. Without a shared secret, a process keeps its own random HMAC key: an unsigned payload is still self-verifiable within the process that generated it, but a separate `qrlp verify` cannot authenticate it and the embedded HMAC fields consume roughly 200 bytes of QR capacity. Use `--sign` with a trust store when producers and verifiers do not share an HMAC secret.
+
+The CLI applies `logging_settings` at startup, including a rotating file handler when `logging_settings.log_file` is set. The Python library does not configure Python's root logger; embedders should configure logging themselves before calling library APIs.
 
 ## Live providers
 
@@ -61,7 +65,7 @@ The default Bitcoin endpoint uses Blockstream Esplora, with mempool.space and Bl
 
 ## Environment variables
 
-`QRLP_UPDATE_INTERVAL`, `QRLP_WEB_PORT`, `QRLP_WEB_HOST`, `QRLP_WEB_CORS_ENABLED`, `QRLP_WEB_ADMIN_TOKEN`, `QRLP_IDENTITY_FILE`, `QRLP_LOG_LEVEL`, `QRLP_ISSUER_ID`, `QRLP_EVENT_ID`, and `QRLP_ENCRYPTION_KEY`.
+`QRLP_UPDATE_INTERVAL`, `QRLP_WEB_PORT`, `QRLP_WEB_HOST`, `QRLP_WEB_CORS_ENABLED`, `QRLP_WEB_ADMIN_TOKEN`, `QRLP_IDENTITY_FILE`, `QRLP_LOG_LEVEL`, `QRLP_ISSUER_ID`, `QRLP_EVENT_ID`, `QRLP_ENCRYPTION_KEY`, and `QRLP_HMAC_KEY`.
 
 ## Command line arguments
 

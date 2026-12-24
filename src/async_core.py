@@ -51,7 +51,7 @@ class AsyncQRLiveProtocol:
         self._ensure_open()
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         await self.aclose()
 
     def _ensure_open(self) -> None:
@@ -141,11 +141,11 @@ class AsyncQRLiveProtocol:
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         # Handle any exceptions
-        successful_results = []
+        successful_results: list[tuple[QRData, bytes]] = []
         for result in results:
             if isinstance(result, asyncio.CancelledError):
                 raise result
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
                 _logger.error("Batch generation error: %s", result)
             else:
                 successful_results.append(result)
@@ -289,7 +289,7 @@ class AsyncQRLiveProtocol:
             }
         }
 
-    def _get_memory_usage(self) -> dict[str, float]:
+    def _get_memory_usage(self) -> dict[str, float | str]:
         """Get memory usage statistics."""
         try:
             import psutil

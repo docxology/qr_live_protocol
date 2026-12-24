@@ -13,6 +13,7 @@ import string
 from dataclasses import dataclass
 from io import BytesIO
 from threading import Lock
+from typing import Any, cast
 
 import qrcode
 import qrcode.constants
@@ -225,15 +226,17 @@ class QRGenerator:
             raise ValueError("No QR chunk payloads provided for reassembly")
 
         first = cls._decode_chunk_payload(payloads[0])
-        total_chunks = first["total_chunks"]
-        chunks_by_index = {first["chunk_index"]: first["chunk"]}
+        total_chunks = cast(int, first["total_chunks"])
+        chunks_by_index: dict[int, str] = {
+            cast(int, first["chunk_index"]): cast(str, first["chunk"]),
+        }
         for raw_payload in payloads[1:]:
             payload = cls._decode_chunk_payload(raw_payload)
             cls._validate_compatible_chunk_payload(first, payload)
-            chunk_index = payload["chunk_index"]
+            chunk_index = cast(int, payload["chunk_index"])
             if chunk_index in chunks_by_index:
                 raise ValueError(f"Duplicate QR chunk index {chunk_index}")
-            chunks_by_index[chunk_index] = payload["chunk"]
+            chunks_by_index[chunk_index] = cast(str, payload["chunk"])
 
         # Every decoded index is unique and in range. Compare counts before
         # traversing the advertised range, which is controlled by the sender.
@@ -300,7 +303,7 @@ class QRGenerator:
         """Add a human-readable label without changing the encoded QR data."""
         return self._add_text_overlay(qr_image, metadata)
 
-    def verify_qr_readability(self, qr_image: bytes) -> dict[str, bool | float]:
+    def verify_qr_readability(self, qr_image: bytes) -> dict[str, Any]:
         """
         Verify QR code readability and quality metrics.
         
@@ -469,44 +472,44 @@ class QRGenerator:
         """Generate styled QR code image."""
         if style == 'live' and STYLED_QR_AVAILABLE:
             # High contrast for video streaming
-            return qr.make_image(
+            return cast(Image.Image, qr.make_image(
                 fill_color='black',
                 back_color='white',
                 image_factory=StyledPilImage,
                 module_drawer=SquareModuleDrawer()
-            )
+            ))
         elif style == 'professional' and STYLED_QR_AVAILABLE:
             # Rounded corners for professional look
-            return qr.make_image(
+            return cast(Image.Image, qr.make_image(
                 fill_color=self.settings.fill_color,
                 back_color=self.settings.back_color,
                 image_factory=StyledPilImage,
                 module_drawer=RoundedModuleDrawer()
-            )
+            ))
         elif style == 'minimal':
             # Minimal styling
-            return qr.make_image(
+            return cast(Image.Image, qr.make_image(
                 fill_color='#333333',
                 back_color='#ffffff'
-            )
+            ))
         elif style == 'live':
             # Fallback for live style without advanced styling
-            return qr.make_image(
+            return cast(Image.Image, qr.make_image(
                 fill_color='black',
                 back_color='white'
-            )
+            ))
         elif style == 'professional':
             # Fallback for professional style
-            return qr.make_image(
+            return cast(Image.Image, qr.make_image(
                 fill_color=self.settings.fill_color,
                 back_color=self.settings.back_color
-            )
+            ))
         else:
             # Default styling
-            return qr.make_image(
+            return cast(Image.Image, qr.make_image(
                 fill_color=self.settings.fill_color,
                 back_color=self.settings.back_color
-            )
+            ))
 
     @classmethod
     def _decode_chunk_payload(cls, payload: str) -> dict[str, str | int | bool]:
@@ -605,6 +608,9 @@ class QRGenerator:
             # Add text information
             draw = ImageDraw.Draw(canvas)
 
+            font_large: ImageFont.FreeTypeFont | ImageFont.ImageFont
+            font_medium: ImageFont.FreeTypeFont | ImageFont.ImageFont
+            font_small: ImageFont.FreeTypeFont | ImageFont.ImageFont
             try:
                 # Try to load a nice font
                 font_large = ImageFont.truetype("arial.ttf", 24)

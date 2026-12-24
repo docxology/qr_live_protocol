@@ -155,7 +155,7 @@ class DataEncryptor:
             else:
                 # Older payloads use a sender-local master ID. A verifier
                 # with the same master bytes can still authenticate the fields.
-                key = self.key_store.get(master_id, self.master_key)
+                key = self.key_store.get(master_id, self.master_key) if master_id is not None else self.master_key
 
         # Legacy writers listed absent sensitive fields. A payload must
         # nevertheless contain at least one actual encrypted field.

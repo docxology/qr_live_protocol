@@ -55,6 +55,7 @@ dev = [
     "black>=23.0.0",
     "flake8>=6.0.0",
     "mypy>=1.5.0",
+    "ruff>=0.13.0",
 ]
 full = [
     "PyYAML>=6.0.1",
@@ -143,6 +144,10 @@ module = [
     "pyzbar.*",
     "cv2.*",
     "opentimestamps.*",
+    "yaml.*",
+    "psutil.*",
+    "bleach.*",
+    "numpy.*",
 ]
 ignore_missing_imports = true
 
@@ -184,4 +189,5 @@ dev = [
     "black>=23.0.0",
     "flake8>=6.0.0",
     "mypy>=1.5.0",
+    "ruff>=0.13.0",
 ]

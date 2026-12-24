@@ -178,6 +178,66 @@ class TestConfigValidation:
         issues = config.validate()
         assert any("signature_algorithm" in i for i in issues)
 
+    def test_validate_non_positive_qr_ttl(self):
+        """Signed expiry must be a positive integer when set."""
+        for ttl in (0, -10):
+            config = QRLPConfig()
+            config.security_settings.qr_ttl_seconds = ttl
+            issues = config.validate()
+            assert any("qr_ttl_seconds" in i for i in issues)
+
+    def test_validate_positive_qr_ttl_boundary(self):
+        config = QRLPConfig()
+        config.security_settings.qr_ttl_seconds = 1
+        assert config.validate() == []
+
+    def test_validate_non_positive_max_data_size(self):
+        """Chunk payload budget must be a positive integer."""
+        for value in (0, -50):
+            config = QRLPConfig()
+            config.qr_settings.max_data_size = value
+            issues = config.validate()
+            assert any("max_data_size" in i for i in issues)
+
+    def test_validate_positive_max_data_size_boundary(self):
+        config = QRLPConfig()
+        config.qr_settings.max_data_size = 1
+        assert config.validate() == []
+
+    def test_validate_qr_render_settings(self):
+        """Render-time QR settings are validated before generation."""
+        config = QRLPConfig()
+        config.qr_settings.box_size = 0
+        config.qr_settings.border_size = -1
+        issues = config.validate()
+        assert any("box_size" in i for i in issues)
+        assert any("border_size" in i for i in issues)
+
+    def test_validate_logging_settings(self):
+        config = QRLPConfig()
+        config.logging_settings.level = "LOUD"
+        config.logging_settings.max_file_size = 0
+        config.logging_settings.backup_count = -1
+        issues = config.validate()
+        assert any("logging_settings.level" in i for i in issues)
+        assert any("max_file_size" in i for i in issues)
+        assert any("backup_count" in i for i in issues)
+
+    def test_from_env_hmac_key(self, monkeypatch):
+        monkeypatch.setenv("QRLP_HMAC_KEY", "shared-secret")
+        try:
+            config = QRLPConfig.from_env()
+            assert config.security_settings.hmac_key == "shared-secret"
+            assert config.validate() == []
+        finally:
+            monkeypatch.delenv("QRLP_HMAC_KEY", raising=False)
+
+    def test_hmac_key_must_be_non_empty(self):
+        config = QRLPConfig()
+        config.security_settings.hmac_key = ""
+        issues = config.validate()
+        assert any("hmac_key" in i for i in issues)
+
 
 def test_json_round_trip_preserves_enabled_chains(tmp_path):
     import json

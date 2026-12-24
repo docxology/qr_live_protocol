@@ -1,8 +1,8 @@
 """Regression tests for release metadata and CLI exposure."""
 
+import tomllib
 from pathlib import Path
 
-import tomllib
 from click.testing import CliRunner
 
 from src import __version__

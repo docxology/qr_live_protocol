@@ -51,7 +51,7 @@ class IdentityManager:
         self.settings = settings
         self.identity_info: IdentityInfo | None = None
         self.cached_hash: str | None = None
-        self.last_hash_time = 0
+        self.last_hash_time: float = 0
 
         # Statistics
         self.hash_generations = 0
@@ -329,7 +329,7 @@ class IdentityManager:
         self.system_info_queries += 1
 
         try:
-            info = {
+            info: dict[str, Any] = {
                 "platform": platform.platform(),
                 "system": platform.system(),
                 "machine": platform.machine(),

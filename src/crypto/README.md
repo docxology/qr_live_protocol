@@ -1,6 +1,6 @@
 # QRLP cryptography
 
-QRLP applies three layers to a generated payload in order. A digital signature lets a verifier check the payload using a trusted public key. A mandatory HMAC lets verifiers with the matching secret authenticate it locally. Optional AES-GCM encrypts sensitive fields before the payload is rendered.
+QRLP applies three layers to a generated payload in order. A digital signature lets a verifier check the payload using a trusted public key. An HMAC lets verifiers with the matching secret authenticate it locally. Optional AES-GCM encrypts sensitive fields before the payload is rendered.
 
 ## Sign and verify across instances
 
@@ -24,7 +24,7 @@ Distribute the PEM and issuer/key-ID mapping through a trusted channel. A verifi
 
 The signature covers compact, key-sorted JSON after omitting top-level null values and signature, HMAC, and encryption envelope fields. Verification retains unfamiliar payload fields for this check. The HMAC also covers the embedded signature. Canonicalization preserves the existing wire format.
 
-A standalone verifier usually reports `hmac_verified=False` for an issuer's QR. A trusted public signature can satisfy authenticity on its own. Inspect `valid` for the overall decision, and inspect `trust_mode` to distinguish the verification key or secret used. A local identity hash match is a separate diagnostic.
+A standalone verifier usually reports `hmac_verified=False` for an issuer's QR unless both sides configure the same `security_settings.hmac_key` (or `QRLP_HMAC_KEY`). Without a shared secret, each process uses its own random HMAC key. A trusted public signature can satisfy authenticity on its own. Inspect `valid` for the overall decision, and inspect `trust_mode` to distinguish the verification key or secret used. A local identity hash match is a separate diagnostic.
 
 ## Encrypt QR fields
 
