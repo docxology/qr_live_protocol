@@ -13,7 +13,6 @@ import pytest
 from src.blockchain_verifier import BlockchainInfo, BlockchainVerifier
 from src.config import BlockchainSettings
 
-
 BLOCK_HASH = '0' * 16 + 'a5' * 24
 
 

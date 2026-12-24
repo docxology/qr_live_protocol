@@ -6,6 +6,7 @@ Defines all configuration structures and default values for the QR Live Protocol
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -66,7 +67,6 @@ class BlockchainSettings:
     api_endpoints: dict[str, str] = field(default_factory=DEFAULT_BLOCKCHAIN_API_ENDPOINTS.copy)
     cache_duration: int = 300  # Cache blockchain data for 5 minutes
     timeout: float = 10.0
-    retry_attempts: int = 3
 
 
 @dataclass
@@ -100,7 +100,6 @@ class VerificationSettings:
     max_time_drift: float = 30.0  # Maximum seconds for time verification
     require_blockchain: bool = False  # Require blockchain verification
     require_time_server: bool = False  # Require time server verification
-    min_verifications: int = 1  # Minimum successful verifications required
     # Replay protection. When enabled, a verifier remembers the nonce of each
     # accepted QR (within replay_window_seconds) and marks a re-submitted QR as
     # a replay, which fails verification. Off by default to preserve the
@@ -123,6 +122,9 @@ class SecuritySettings:
     signing_key_id: str | None = None
     signature_algorithm: str = "rsa"
     qr_ttl_seconds: int | None = None
+    # Optional shared secret for cross-process HMAC verification. When set,
+    # every process with the same secret derives the same HMAC key and key ID.
+    hmac_key: str | None = None
 
     def get_encryption_key(self) -> bytes | None:
         """Decode an optional shared AES key without exposing invalid input."""
@@ -132,6 +134,15 @@ class SecuritySettings:
         if not isinstance(key, str) or len(key) != 64 or any(c not in '0123456789abcdefABCDEF' for c in key):
             raise ValueError("security encryption_key must be 64 hexadecimal characters")
         return bytes.fromhex(key)
+
+    def get_hmac_key(self) -> bytes | None:
+        """Derive fixed-length HMAC key material from the shared secret."""
+        secret = self.hmac_key
+        if secret is None:
+            return None
+        if not isinstance(secret, str) or not secret:
+            raise ValueError("security hmac_key must be a non-empty string")
+        return hashlib.sha256(b"qrlp-hmac-key:" + secret.encode("utf-8")).digest()
 
 
 @dataclass
@@ -174,7 +185,7 @@ class QRLPConfig:
 
         web_port = os.getenv('QRLP_WEB_PORT')
         if web_port:
-            config.web_settings.port = _env_number('QRLP_WEB_PORT', web_port, int)
+            config.web_settings.port = int(_env_number('QRLP_WEB_PORT', web_port, int))
 
         web_host = os.getenv('QRLP_WEB_HOST')
         if web_host:
@@ -208,6 +219,10 @@ class QRLPConfig:
         encryption_key = os.getenv('QRLP_ENCRYPTION_KEY')
         if encryption_key:
             config.security_settings.encryption_key = encryption_key
+
+        hmac_key = os.getenv('QRLP_HMAC_KEY')
+        if hmac_key:
+            config.security_settings.hmac_key = hmac_key
 
         return config
 
@@ -269,6 +284,28 @@ class QRLPConfig:
         if self.qr_settings.error_correction_level not in ['L', 'M', 'Q', 'H']:
             issues.append("QR error correction level must be L, M, Q, or H")
 
+        qr = self.qr_settings
+        if type(qr.max_data_size) is not int or qr.max_data_size <= 0:
+            issues.append("qr_settings.max_data_size must be a positive integer")
+        if type(qr.box_size) is not int or qr.box_size <= 0:
+            issues.append("qr_settings.box_size must be a positive integer")
+        if type(qr.border_size) is not int or qr.border_size < 0:
+            issues.append("qr_settings.border_size must be a non-negative integer")
+
+        ttl = self.security_settings.qr_ttl_seconds
+        if ttl is not None and (type(ttl) is not int or ttl <= 0):
+            issues.append("security_settings.qr_ttl_seconds must be a positive integer or null")
+
+        logging_settings = self.logging_settings
+        if str(logging_settings.level).upper() not in {
+            'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL',
+        }:
+            issues.append("logging_settings.level must be DEBUG, INFO, WARNING, ERROR, or CRITICAL")
+        if type(logging_settings.max_file_size) is not int or logging_settings.max_file_size <= 0:
+            issues.append("logging_settings.max_file_size must be a positive integer")
+        if type(logging_settings.backup_count) is not int or logging_settings.backup_count < 0:
+            issues.append("logging_settings.backup_count must be a non-negative integer")
+
         drift = self.verification_settings.max_time_drift
         if not _finite_number(drift) or drift < 0:
             issues.append("max_time_drift must be finite and non-negative")
@@ -286,6 +323,10 @@ class QRLPConfig:
 
         try:
             self.security_settings.get_encryption_key()
+        except ValueError as exc:
+            issues.append(str(exc))
+        try:
+            self.security_settings.get_hmac_key()
         except ValueError as exc:
             issues.append(str(exc))
         try:
@@ -322,7 +363,7 @@ def _copy_live_user_data(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         raise ValueError(message)
     try:
-        snapshot = json.loads(json.dumps(value, allow_nan=False))
+        snapshot: dict[str, Any] = json.loads(json.dumps(value, allow_nan=False))
         # Reject values Python's JSON encoder coerces, including non-string
         # keys and tuples, so signed wire data has the same shape as the config.
         if snapshot != value:

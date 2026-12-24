@@ -39,7 +39,7 @@ class QRData:
     timestamp: str
     identity_hash: str
     blockchain_hashes: dict[str, str]
-    time_server_verification: dict[str, str]
+    time_server_verification: dict[str, Any]
     user_data: dict | None = None
     sequence_number: int = 0
     issuer_id: str | None = None
@@ -165,6 +165,7 @@ class QRLiveProtocol:
         """
         self.config = config or QRLPConfig()
         encryption_key = self.config.security_settings.get_encryption_key() if encryptor is None else None
+        hmac_key = self.config.security_settings.get_hmac_key() if hmac_manager is None else None
 
         # Initialize components
         self.qr_generator = QRGenerator(self.config.qr_settings)
@@ -190,7 +191,7 @@ class QRLiveProtocol:
         self.signature_manager = signature_manager or QRSignatureManager(self.key_manager)
         self.signature_manager.key_manager = self.key_manager
         self.encryptor = encryptor if encryptor is not None else DataEncryptor(encryption_key)
-        self.hmac_manager = hmac_manager or HMACManager()
+        self.hmac_manager = hmac_manager or HMACManager(master_key=hmac_key)
         self.trust_store = trust_store if trust_store is not None else TrustStore()
         self.issuer_id = issuer_id or self.config.security_settings.issuer_id
 
@@ -214,12 +215,14 @@ class QRLiveProtocol:
         self._seen_nonces: OrderedDict[tuple[str, str], float] = OrderedDict()
 
         # Performance tracking
-        self._last_update_time = 0
+        self._last_update_time: float = 0
         self._update_count = 0
 
     @property
     def key_manager(self) -> KeyManager:
         """Key manager used for local signing and verification."""
+        if self._key_manager is None:
+            raise RuntimeError("Key manager is not initialized")
         return self._key_manager
 
     @key_manager.setter
@@ -626,12 +629,12 @@ class QRLiveProtocol:
                 self._update_thread = None
                 self._running = False
 
-    def __enter__(self):
+    def __enter__(self) -> QRLiveProtocol:
         """Context manager entry."""
         self.start_live_generation()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         """Context manager exit."""
         self.stop_live_generation()
 

@@ -380,6 +380,29 @@ def test_config_init_is_loadable(runner, tmp_path):
     assert isinstance(json.loads(config.read_text(encoding="utf-8"))["blockchain_settings"]["enabled_chains"], list)
 
 
+def test_config_validate_rejects_non_positive_ttl_and_chunk_budget(runner, tmp_path):
+    config = tmp_path / "bad.json"
+    config.write_text(
+        json.dumps({
+            "security_settings": {"qr_ttl_seconds": 0},
+            "qr_settings": {"max_data_size": 0},
+        }),
+        encoding="utf-8",
+    )
+    result = runner.invoke(cli, ["config-validate", str(config)])
+    assert result.exit_code == 1
+    assert "qr_ttl_seconds" in result.output
+    assert "max_data_size" in result.output
+
+
+def test_live_refuses_to_start_with_invalid_qr_ttl(runner, tmp_path):
+    config = tmp_path / "bad.json"
+    config.write_text(json.dumps({"security_settings": {"qr_ttl_seconds": -1}}), encoding="utf-8")
+    result = runner.invoke(cli, ["--config", str(config), "live", "--no-browser"])
+    assert result.exit_code != 0
+    assert "qr_ttl_seconds" in result.output
+
+
 def test_live_wires_viewer_input_and_stops_both_services(runner, config_file, monkeypatch):
     from unittest.mock import Mock
 

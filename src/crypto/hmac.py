@@ -34,15 +34,17 @@ class HMACManager:
     ensuring data has not been tampered with during transmission.
     """
 
-    def __init__(self, master_key: bytes | None = None):
+    def __init__(self, master_key: bytes | None = None, key_id: str | None = None):
         """
         Initialize HMAC manager.
 
         Args:
             master_key: Master HMAC key (generates new one if None)
+            key_id: Optional key identifier; derived from the master key when
+                omitted so processes sharing a secret agree on the key ID
         """
         self.master_key = master_key or secrets.token_bytes(32)
-        self.key_id = self._generate_key_id()
+        self.key_id = key_id or self._derive_key_id(self.master_key)
         self.key_store: dict[str, bytes] = {}
 
     def generate_hmac(self, data: Any, key_id: str | None = None) -> tuple[bytes, str]:
@@ -153,7 +155,10 @@ class HMACManager:
         verification_data.pop('_hmac_algorithm', None)
         verification_data.pop('_integrity_checked_at', None)
 
-        return self.verify_hmac(verification_data, hmac_value, key_id)
+        try:
+            return self.verify_hmac(verification_data, hmac_value, key_id)
+        except HMACError:
+            return False
 
     def generate_data_key(self, purpose: str = "hmac") -> HMACKey:
         """
@@ -183,6 +188,11 @@ class HMACManager:
     def _generate_key_id(self) -> str:
         """Generate unique key identifier."""
         return secrets.token_hex(16)
+
+    @staticmethod
+    def _derive_key_id(master_key: bytes) -> str:
+        """Derive a stable key identifier from shared key material."""
+        return hashlib.sha256(b"qrlp-hmac-key-id:" + master_key).hexdigest()[:32]
 
     def _get_timestamp(self) -> str:
         """Get current timestamp in ISO format."""

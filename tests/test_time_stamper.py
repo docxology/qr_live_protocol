@@ -10,8 +10,8 @@ import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 import pytest

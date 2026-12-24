@@ -114,6 +114,8 @@ class KeyManager:
             Tuple of (public_key_bytes, private_key_bytes)
         """
         key_id = self._generate_key_id()
+        private_key: Any
+        public_key: Any
 
         if algorithm.lower() == "rsa":
             # Only standard RSA sizes of at least 2048 bits are accepted.
@@ -417,7 +419,7 @@ class KeyManager:
         try:
             backup_path.mkdir(parents=True, exist_ok=True, mode=0o700)
             metadata_backup = backup_path / "keys_backup.json"
-            backup_data = {
+            backup_data: dict[str, Any] = {
                 "backup_created": datetime.now(UTC).isoformat(),
                 "keys": {}
             }

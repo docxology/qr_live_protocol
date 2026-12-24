@@ -219,13 +219,12 @@ class CircuitBreaker:
         if not inspect.isawaitable(awaitable):
             raise TypeError(f"Operation {self.name} did not return an awaitable")
 
-        typed_awaitable = cast(Awaitable[ResultT], awaitable)
         if self.config.timeout <= 0:
             # Non-positive timeout intentionally disables async operation timeouts.
-            return await typed_awaitable
+            return await awaitable
 
         try:
-            return await asyncio.wait_for(typed_awaitable, timeout=self.config.timeout)
+            return await asyncio.wait_for(awaitable, timeout=self.config.timeout)
         except TimeoutError as exc:
             raise TimeoutError(
                 f"Operation {self.name} timed out after {self.config.timeout:.3f}s"
@@ -373,7 +372,7 @@ class ResilientOperation:
         self.circuit_breaker = circuit_breaker or CircuitBreaker(name)
         self._logger = logging.getLogger(f"resilient_op.{name}")
 
-    def execute(self, func: Callable, *args, **kwargs) -> Any:
+    def execute(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """
         Execute operation with retry and circuit breaker protection.
 
@@ -419,7 +418,7 @@ class ResilientOperation:
         # Should never reach here due to should_retry check
         raise RuntimeError(f"Operation {self.name} failed unexpectedly")
 
-    async def execute_async(self, func: Callable, *args, **kwargs) -> Any:
+    async def execute_async(self, func: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:
         """
         Execute async operation with retry and circuit breaker protection.
 
@@ -487,7 +486,7 @@ class CircuitBreakerManager:
     different operations and services.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize circuit breaker manager."""
         self.circuit_breakers: dict[str, CircuitBreaker] = {}
         self._logger = logging.getLogger("circuit_breaker_manager")
@@ -520,7 +519,7 @@ class CircuitBreakerManager:
             for name, cb in self.circuit_breakers.items()
         }
 
-    def reset_all(self):
+    def reset_all(self) -> None:
         """Reset all circuit breakers."""
         for cb in self.circuit_breakers.values():
             cb.reset()
@@ -535,7 +534,7 @@ class ResilienceManager:
     for all QRLP operations including cryptographic, network, and I/O operations.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize resilience manager."""
         self.circuit_breaker_manager = CircuitBreakerManager()
         self.retry_strategies: dict[str, RetryStrategy] = {}
@@ -548,7 +547,7 @@ class ResilienceManager:
         # Setup default retry strategies
         self._setup_default_retry_strategies()
 
-    def _setup_default_circuit_breakers(self):
+    def _setup_default_circuit_breakers(self) -> None:
         """Setup default circuit breakers for QRLP operations."""
         # Blockchain API circuit breaker
         blockchain_config = CircuitBreakerConfig(
@@ -574,7 +573,7 @@ class ResilienceManager:
         )
         self.circuit_breaker_manager.get_circuit_breaker("qr_generation", qr_config)
 
-    def _setup_default_retry_strategies(self):
+    def _setup_default_retry_strategies(self) -> None:
         """Setup default retry strategies."""
         # Network operations
         self.retry_strategies["network"] = RetryStrategy(
@@ -676,8 +675,8 @@ class CircuitBreakerOpenError(Exception):
 resilience_manager = ResilienceManager()
 
 
-def resilient_qr_generation(qrlp_instance, user_data: dict | None = None,
-                          sign_data: bool = True, encrypt_data: bool = False):
+def resilient_qr_generation(qrlp_instance: Any, user_data: dict | None = None,
+                          sign_data: bool = True, encrypt_data: bool = False) -> tuple[Any, bytes]:
     """
     Resilient QR generation with automatic retry and circuit breaker protection.
 
@@ -694,14 +693,14 @@ def resilient_qr_generation(qrlp_instance, user_data: dict | None = None,
     if not operation:
         operation = resilience_manager.create_resilient_operation("qr_generation")
 
-    return operation.execute(
+    return cast(tuple[Any, bytes], operation.execute(
         qrlp_instance.generate_single_qr,
         user_data, sign_data, encrypt_data
-    )
+    ))
 
 
-async def resilient_qr_generation_async(qrlp_instance, user_data: dict | None = None,
-                                       sign_data: bool = True, encrypt_data: bool = False):
+async def resilient_qr_generation_async(qrlp_instance: Any, user_data: dict | None = None,
+                                       sign_data: bool = True, encrypt_data: bool = False) -> tuple[Any, bytes]:
     """
     Async resilient QR generation.
 
@@ -718,13 +717,13 @@ async def resilient_qr_generation_async(qrlp_instance, user_data: dict | None = 
     if not operation:
         operation = resilience_manager.create_resilient_operation("qr_generation_async")
 
-    return await operation.execute_async(
+    return cast(tuple[Any, bytes], await operation.execute_async(
         qrlp_instance.generate_single_qr_async,
         user_data, sign_data, encrypt_data
-    )
+    ))
 
 
-def resilient_verification(qrlp_instance, qr_json: str) -> dict[str, bool]:
+def resilient_verification(qrlp_instance: Any, qr_json: str) -> dict[str, Any]:
     """
     Resilient QR verification with automatic retry.
 
@@ -739,10 +738,10 @@ def resilient_verification(qrlp_instance, qr_json: str) -> dict[str, bool]:
     if not operation:
         operation = resilience_manager.create_resilient_operation("qr_verification")
 
-    return operation.execute(qrlp_instance.verify_qr_data, qr_json)
+    return cast(dict[str, Any], operation.execute(qrlp_instance.verify_qr_data, qr_json))
 
 
-async def resilient_verification_async(qrlp_instance, qr_json: str) -> dict[str, bool]:
+async def resilient_verification_async(qrlp_instance: Any, qr_json: str) -> dict[str, Any]:
     """
     Async resilient QR verification.
 
@@ -757,4 +756,4 @@ async def resilient_verification_async(qrlp_instance, qr_json: str) -> dict[str,
     if not operation:
         operation = resilience_manager.create_resilient_operation("qr_verification_async")
 
-    return await operation.execute_async(qrlp_instance.verify_qr_data_async, qr_json)
+    return cast(dict[str, Any], await operation.execute_async(qrlp_instance.verify_qr_data_async, qr_json))

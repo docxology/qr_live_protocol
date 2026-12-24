@@ -121,7 +121,7 @@ class SecurityValidator:
             raise BadRequest(f"User text too long (max {SecurityValidator.MAX_USER_TEXT_LENGTH} characters)")
 
         # Basic sanitization - remove potentially dangerous characters
-        sanitized = bleach.clean(text, tags=[], attributes={})
+        sanitized: str = bleach.clean(text, tags=[], attributes={})
         sanitized = sanitized.strip()
 
         # Additional pattern validation
@@ -199,7 +199,7 @@ def security_middleware(app: Flask, settings: WebSettings) -> None:
     request_log_lock = threading.Lock()
 
     @app.before_request
-    def validate_request():
+    def validate_request() -> None:
         """Validate incoming requests."""
         g.script_nonce = secrets.token_urlsafe(24)
         if settings.rate_limit_per_minute > 0:
@@ -232,7 +232,7 @@ def security_middleware(app: Flask, settings: WebSettings) -> None:
                 abort(400, "Content-Type must be application/json")
 
     @app.errorhandler(BadRequest)
-    def handle_bad_request(e):
+    def handle_bad_request(e: Any) -> Any:
         """Handle validation errors."""
         return jsonify({
             "error": "Bad Request",
@@ -241,7 +241,7 @@ def security_middleware(app: Flask, settings: WebSettings) -> None:
         }), 400
 
     @app.errorhandler(500)
-    def handle_internal_error(e):
+    def handle_internal_error(e: Any) -> Any:
         """Handle internal server errors."""
         return jsonify({
             "error": "Internal Server Error",
@@ -250,7 +250,7 @@ def security_middleware(app: Flask, settings: WebSettings) -> None:
         }), 500
 
     @app.errorhandler(429)
-    def handle_rate_limit(e):
+    def handle_rate_limit(e: Any) -> Any:
         """Handle rate limit errors."""
         return jsonify({
             "error": "Too Many Requests",
@@ -259,11 +259,11 @@ def security_middleware(app: Flask, settings: WebSettings) -> None:
         }), 429
 
     @app.errorhandler(RequestEntityTooLarge)
-    def handle_large_request(e):
+    def handle_large_request(e: Any) -> Any:
         return jsonify({"error": e.description}), 413
 
     @app.after_request
-    def add_security_headers(response):
+    def add_security_headers(response: Any) -> Any:
         """Add Content-Security-Policy and other security headers to all responses."""
         response.headers.setdefault(
             "Content-Security-Policy",
@@ -277,7 +277,7 @@ def security_middleware(app: Flask, settings: WebSettings) -> None:
         return response
 
     @app.context_processor
-    def template_security():
+    def template_security() -> dict[str, str]:
         return {"script_nonce": g.script_nonce}
 
 
@@ -437,7 +437,10 @@ class QRLiveWebServer:
             return self.user_input_data
 
     def _set_user_data(self, data: dict[str, Any]) -> str | None:
-        text = SecurityValidator.validate_user_text(data.get("user_text")) or None
+        raw_text = data.get("user_text")
+        if not isinstance(raw_text, str):
+            raise BadRequest("User text must be a string")
+        text = SecurityValidator.validate_user_text(raw_text) or None
         with self._changed:
             self.user_input_data = text
             self.socketio.emit("user_data_updated", {"user_data": text, "timestamp": datetime.now(UTC).isoformat()})
@@ -447,7 +450,7 @@ class QRLiveWebServer:
         """Setup Flask routes."""
 
         @self.app.route('/')
-        def index():
+        def index() -> Any:
             """Main QR display page."""
             with self._changed:
                 self.page_views += 1
@@ -456,7 +459,7 @@ class QRLiveWebServer:
             )
 
         @self.app.route('/api/qr/current')
-        def get_current_qr():
+        def get_current_qr() -> Any:
             """API endpoint for current QR data."""
             payload = self._build_qr_update_payload()
             if payload is None:
@@ -464,7 +467,7 @@ class QRLiveWebServer:
             return jsonify(payload), 200, {"Cache-Control": "no-store"}
 
         @self.app.get('/api/qr/events')
-        def qr_events():
+        def qr_events() -> Any:
             """Stream the latest QR frames to native browser EventSource clients."""
             with self._changed:
                 if self.event_stream_connections >= _MAX_EVENT_STREAMS:
@@ -479,17 +482,17 @@ class QRLiveWebServer:
             return response
 
         @self.app.route('/api/status')
-        def get_status():
+        def get_status() -> Any:
             """API endpoint for server status."""
             return jsonify(self.get_statistics())
 
         @self.app.route('/status')
-        def get_status_simple():
+        def get_status_simple() -> Any:
             """Simple status endpoint for /status route."""
             return jsonify(self.get_statistics())
 
         @self.app.route('/api/verify', methods=['POST'])
-        def verify_qr():
+        def verify_qr() -> Any:
             """API endpoint for QR verification."""
             try:
                 # Validate input
@@ -518,12 +521,12 @@ class QRLiveWebServer:
                 return jsonify({"error": "Internal server error"}), 500
 
         @self.app.route('/viewer')
-        def viewer():
+        def viewer() -> Any:
             """QR viewer and message controls."""
             return render_template('viewer.html', requires_admin_token=bool(self.settings.admin_token))
 
         @self.app.get('/overlay')
-        def overlay():
+        def overlay() -> Any:
             """Transparent, display-only QR page for OBS Browser Sources."""
             details = request.args.get("details") == "1"
             timing = details and request.args.get("timing") == "1"
@@ -535,24 +538,24 @@ class QRLiveWebServer:
             )
 
         @self.app.route('/admin')
-        def admin():
+        def admin() -> Any:
             """Admin interface for monitoring."""
             return render_template('admin.html', statistics=self.get_statistics())
 
         @self.app.route('/improve')
-        def improve_dashboard():
+        def improve_dashboard() -> Any:
             """Improvement dashboard for verification and readiness checks."""
             return render_template('improve.html',
                                  server_url=self.get_server_url(),
                                  requires_admin_token=bool(self.settings.admin_token))
 
         @self.app.route('/api/improve/status')
-        def improve_status():
+        def improve_status() -> Any:
             """API endpoint for improvement dashboard status."""
             return jsonify(self._get_improvement_status())
 
         @self.app.route('/api/improve/smoke-test', methods=['POST'])
-        def improve_smoke_test():
+        def improve_smoke_test() -> Any:
             """Run a local signed-QR and chunk-recovery smoke test."""
             try:
                 if not self._authorized_request():
@@ -572,7 +575,7 @@ class QRLiveWebServer:
                 }), 500
 
         @self.app.route('/api/user-data', methods=['POST'])
-        def update_user_data():
+        def update_user_data() -> Any:
             """API endpoint for updating user data."""
             try:
                 if not self._authorized_request():
@@ -595,33 +598,33 @@ class QRLiveWebServer:
                 return jsonify({"error": "Internal server error"}), 500
 
         @self.app.route('/api/user-data', methods=['GET'])
-        def get_user_data():
+        def get_user_data() -> Any:
             """API endpoint for getting current user data."""
             return jsonify({"user_data": self.get_user_data()})
 
     def _setup_websocket_events(self) -> None:
         """Setup SocketIO events for real-time updates."""
 
-        @self.socketio.on('connect')
-        def handle_connect(_auth=None):
+        @self.socketio.on('connect')  # type: ignore[untyped-decorator]
+        def handle_connect(_auth: Any = None) -> None:
             """Handle client connection."""
             with self._changed:
                 self.websocket_connections += 1
             self._send_qr_update_to_client()
 
-        @self.socketio.on('disconnect')
-        def handle_disconnect(_reason=None):
+        @self.socketio.on('disconnect')  # type: ignore[untyped-decorator]
+        def handle_disconnect(_reason: Any = None) -> None:
             """Handle client disconnection."""
             with self._changed:
                 self.websocket_connections -= 1
 
-        @self.socketio.on('request_qr_update')
-        def handle_qr_request():
+        @self.socketio.on('request_qr_update')  # type: ignore[untyped-decorator]
+        def handle_qr_request() -> None:
             """Handle client request for QR update."""
             self._send_qr_update_to_client()
 
-        @self.socketio.on('update_user_data')
-        def handle_user_data_update(data=None):
+        @self.socketio.on('update_user_data')  # type: ignore[untyped-decorator]
+        def handle_user_data_update(data: Any = None) -> None:
             """Handle user data update from client."""
             try:
                 data = SecurityValidator.validate_json_input(data)
@@ -668,11 +671,11 @@ class QRLiveWebServer:
     def _stream_qr_events(self, epoch: int) -> Iterator[str]:
         revision = -1
         while True:
+            def frame_changed(revision: int = revision) -> bool:
+                return self._frame_revision != revision or self._stream_epoch != epoch
+
             with self._changed:
-                self._changed.wait_for(
-                    lambda: self._frame_revision != revision or self._stream_epoch != epoch,
-                    timeout=_HEARTBEAT_SECONDS,
-                )
+                self._changed.wait_for(frame_changed, timeout=_HEARTBEAT_SECONDS)
                 if self._stream_epoch != epoch:
                     return
                 payload = self._build_qr_update_payload() if self._frame_revision != revision else None
@@ -761,7 +764,7 @@ class QRLiveWebServer:
         except Exception as e:
             _logger.warning(f"Could not open improve dashboard: {e}")
 
-    def _get_verifier(self):
+    def _get_verifier(self) -> Any:
         """Return configured verifier, creating a local default if needed."""
         with self._changed:
             if self.verifier is None:
@@ -891,13 +894,20 @@ class QRLiveWebServer:
                 sign_data=True,
             )
 
-            public_key = qrlp.key_manager.export_public_key(qr_data.signing_key_id)
+            signing_key_id = qr_data.signing_key_id
+            issuer_id = qr_data.issuer_id
+            signature_algorithm = qr_data.signature_algorithm
+            if not signing_key_id or issuer_id is None or signature_algorithm is None:
+                raise RuntimeError("Smoke-test QR did not include complete signing metadata")
+            public_key = qrlp.key_manager.export_public_key(signing_key_id)
+            if not public_key:
+                raise RuntimeError("Smoke-test QR did not include complete signing metadata")
             trust_store = TrustStore()
             trust_store.add_public_key(
-                qr_data.issuer_id,
-                qr_data.signing_key_id,
+                issuer_id,
+                signing_key_id,
                 public_key,
-                qr_data.signature_algorithm,
+                signature_algorithm,
             )
             verifier_config = replace(
                 config,

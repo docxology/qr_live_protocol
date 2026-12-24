@@ -309,7 +309,8 @@ class BlockchainVerifier:
 
                 # Handle different response types
                 if response.headers.get('content-type', '').startswith('application/json'):
-                    return response.json()
+                    payload: dict[str, Any] = response.json()
+                    return payload
                 else:
                     return {"text": response.text.strip()}
 

@@ -80,6 +80,7 @@ class DigitalSigner:
         data_hash = hashlib.sha256(data_json.encode('utf-8')).digest()
 
         # Sign the hash
+        signature: bytes
         if self.algorithm == "rsa":
             signature = self.private_key.sign(
                 data_hash,
@@ -108,6 +109,7 @@ class DigitalSigner:
         """
         message_hash = hashlib.sha256(message.encode('utf-8')).digest()
 
+        signature: bytes
         if self.algorithm == "rsa":
             signature = self.private_key.sign(
                 message_hash,
@@ -125,7 +127,7 @@ class DigitalSigner:
 
         return signature
 
-    def _load_private_key(self, private_key_pem: bytes):
+    def _load_private_key(self, private_key_pem: bytes) -> Any:
         """Load private key from PEM bytes."""
         try:
             return serialization.load_pem_private_key(
@@ -237,7 +239,7 @@ class SignatureVerifier:
         except Exception as e:
             raise SignatureError(f"Message verification failed: {e}")
 
-    def _load_public_key(self, public_key_pem: bytes):
+    def _load_public_key(self, public_key_pem: bytes) -> Any:
         """Load public key from PEM bytes."""
         try:
             return serialization.load_pem_public_key(public_key_pem)
@@ -335,6 +337,7 @@ class QRSignatureManager:
         signature, used_key_id = self.sign_qr_with_key(qr_data, signing_key_id)
 
         # Create signed QR data
+        signed_data: dict[str, Any]
         if hasattr(qr_data, '__dict__'):
             signed_data = qr_data.__dict__.copy()
         else:
