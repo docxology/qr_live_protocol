@@ -10,7 +10,7 @@ authors = [
     {name = "QRLP Development Team", email = "contact@qrlp.org"},
 ]
 readme = "README.md"
-license = {text = "CC-BY-NC-SA-4.0"}
+license = {text = "MIT"}
 requires-python = ">=3.11"
 classifiers = [
     "Development Status :: 4 - Beta",

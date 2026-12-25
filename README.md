@@ -16,4 +16,5 @@ temporary local keys, or the [streaming guide](docs/STREAMING.md) to set up an
 OBS Browser Source. The [technical note](docs/manuscript/README.md) records
 what the offline example establishes.
 
-Source available under [CC BY-NC-SA 4.0](LICENSE).
+Code is licensed under [MIT](LICENSE). Documentation and the technical note are
+licensed under [CC BY 4.0](LICENSE-CONTENT.md).
