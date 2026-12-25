@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- License code under MIT and written work under CC BY 4.0. Both were CC BY-NC-SA
+  4.0 before.
 - Use a single QR wire representation for rendered images, JSON export and
   detached timestamp receipts. Reject duplicate JSON keys and nonfinite values.
 - Enforce requested encryption, support shared keys across processes, and keep

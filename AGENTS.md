@@ -1,6 +1,6 @@
 # QR Live Protocol
 
-Python 3.11+ package for rotating QR payloads, issuer verification and local OBS overlays. The development interpreter is pinned in `.python-version`. The project uses CC BY-NC-SA 4.0.
+Python 3.11+ package for rotating QR payloads, issuer verification and local OBS overlays. The development interpreter is pinned in `.python-version`. Code is MIT (`LICENSE`); documentation and the technical note are CC BY 4.0 (`LICENSE-CONTENT.md`).
 
 - `src/core.py` orchestrates generation and verification. `src/serializer.py`, `src/crypto/` and `src/trust.py` define wire and trust behavior.
 - `src/web_server.py` serves the overlay, API and Socket.IO endpoints; the browser templates are in `templates/`.
