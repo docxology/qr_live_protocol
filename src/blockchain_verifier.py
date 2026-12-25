@@ -148,17 +148,20 @@ class BlockchainVerifier:
     def _fresh(self, block: BlockchainInfo, now: float) -> bool:
         return 0 <= now - block.retrieved_at <= self.settings.cache_duration
 
-    def verify_blockchain_hash(self, chain: str, block_hash: str, tolerance_blocks: int = 10) -> dict[str, Any]:
+    def verify_blockchain_hash(self, chain: str, block_hash: str) -> dict[str, Any]:
         """
-        Verify if a blockchain hash is recent and valid.
-        
+        Compare a hash against the cached current tip for a chain.
+
+        This is an exact-tip comparison: it does not walk the chain and does
+        not treat older hashes as valid.
+
         Args:
             chain: Blockchain name
-            block_hash: Hash to verify
-            tolerance_blocks: How many blocks back to consider valid
-            
+            block_hash: Hash to compare against the current tip
+
         Returns:
-            Dictionary with verification results
+            Dictionary with verification results. ``cache_age_seconds`` is the
+            age of the cached provider response, not the age of the block.
         """
         try:
             current_info = self.get_blockchain_info(chain)
@@ -168,8 +171,6 @@ class BlockchainVerifier:
                     "error": f"No current data for {chain}"
                 }
 
-            # For simplicity, just check if hash matches recent blocks
-            # In practice, you'd need to check the actual blockchain
             is_current = current_info.block_hash == block_hash
 
             return {
@@ -178,7 +179,7 @@ class BlockchainVerifier:
                 "given_hash": block_hash,
                 "current_hash": current_info.block_hash,
                 "current_block": current_info.block_number,
-                "block_age_seconds": time.time() - current_info.retrieved_at
+                "cache_age_seconds": time.time() - current_info.retrieved_at
             }
 
         except Exception as e:

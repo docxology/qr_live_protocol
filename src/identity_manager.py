@@ -10,15 +10,29 @@ import json
 import logging
 import os
 import platform
+import tempfile
 import time
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from .config import IdentitySettings
 
 _logger = logging.getLogger("qrlp.identity")
+
+
+def _write_private_file(path: Path, data: bytes) -> None:
+    """Publish a complete owner-only file without exposing partial content."""
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(data)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 
@@ -166,13 +180,16 @@ class IdentityManager:
             if not self.identity_info:
                 return False
 
-            # Convert to JSON-serializable format
+            target = Path(file_path)
+            if target.is_dir() or not target.parent.is_dir():
+                return False
+
+            # Convert to JSON-serializable format with a current hash
+            self.identity_info.identity_hash = self._generate_identity_hash()
             export_data = asdict(self.identity_info)
             export_data['creation_time'] = self.identity_info.creation_time.isoformat()
 
-            with open(file_path, 'w') as f:
-                json.dump(export_data, f, indent=2)
-
+            _write_private_file(target, json.dumps(export_data, indent=2).encode('utf-8'))
             return True
 
         except Exception as e:
