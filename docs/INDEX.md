@@ -17,4 +17,4 @@
 | [Open work](TODO.md) | Project backlog. |
 | [Changelog](../CHANGELOG.md) | Release history and compatibility changes. |
 
-The [cognitive security framework](COGNITIVE_SECURITY.md), [authentication challenges](AUTHENTICATION_CHALLENGES.md), [stream notes](CodeStream_003-1.md), and [historical project records](archive/README.md) provide project background. The API and configuration pages describe the current implementation.
+The [cognitive security framework](COGNITIVE_SECURITY.md), [authentication challenges](AUTHENTICATION_CHALLENGES.md), [stream notes](CodeStream_003-1.md), and [historical project records](archive/README.md) provide project background and vision, not feature descriptions. For the implemented verification boundary see [Security and trust: threat model](../SECURITY.md#threat-model) and [Limits](manuscript/03_limits.md); the API and configuration pages describe the current implementation.

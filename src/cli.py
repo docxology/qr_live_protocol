@@ -401,6 +401,18 @@ def keys() -> None:
     """Manage QRLP signing keys."""
 
 
+def _load_trust_store(path: str, *, allow_missing: bool = False) -> TrustStore:
+    """Load a trust store and surface malformed input as a Click error."""
+    if allow_missing and not Path(path).exists():
+        return TrustStore()
+    try:
+        return TrustStore.from_file(path)
+    except FileNotFoundError as exc:
+        raise click.ClickException(f"Trust store not found: {path}") from exc
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        raise click.ClickException(f"Malformed trust store {path}: {exc}") from exc
+
+
 @keys.command("generate")
 @click.option('--algorithm', type=click.Choice(['rsa', 'ecdsa']), default='rsa')
 @click.option('--key-size', type=int, help='Defaults to 2048 (RSA) or 256 (ECDSA)')
@@ -416,11 +428,14 @@ def keys_generate(
 ) -> None:
     """Generate a signing key pair."""
     qrlp = QRLiveProtocol(ctx.obj['config'])
-    public_key, _private_key = qrlp.key_manager.generate_keypair(
-        algorithm=algorithm,
-        key_size=key_size if key_size is not None else (256 if algorithm == 'ecdsa' else 2048),
-        purpose=purpose,
-    )
+    try:
+        public_key, _private_key = qrlp.key_manager.generate_keypair(
+            algorithm=algorithm,
+            key_size=key_size if key_size is not None else (256 if algorithm == 'ecdsa' else 2048),
+            purpose=purpose,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     key_id = next(reversed(qrlp.key_manager.list_keys()))
     click.echo(f"Generated key: {key_id}")
     if public_key_output:
@@ -490,7 +505,7 @@ def keys_rotate(
     # Load and check the trust file before modifying local key material.
     store = None
     if trust_store:
-        store = TrustStore.from_file(trust_store) if Path(trust_store).exists() else TrustStore()
+        store = _load_trust_store(trust_store, allow_missing=True)
 
     qrlp = QRLiveProtocol(ctx.obj['config'])
     keypair = qrlp.key_manager.get_keypair(key_id)
@@ -498,12 +513,15 @@ def keys_rotate(
         raise click.ClickException(f"Key not found: {key_id}")
 
     # Generate the new key and archive the old one.
-    new_key_id, old_public = qrlp.key_manager.rotate_signing_key(
-        key_id=key_id,
-        algorithm=algorithm,
-        key_size=key_size if key_size is not None else (256 if algorithm == 'ecdsa' else 2048),
-        archive_dir=archive_dir,
-    )
+    try:
+        new_key_id, old_public = qrlp.key_manager.rotate_signing_key(
+            key_id=key_id,
+            algorithm=algorithm,
+            key_size=key_size if key_size is not None else (256 if algorithm == 'ecdsa' else 2048),
+            archive_dir=archive_dir,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"✓ New key generated: {new_key_id}")
     click.echo(f"✓ Old key archived: {key_id}")
 
@@ -544,13 +562,7 @@ def trust_add(
     store: str,
 ) -> None:
     """Add an issuer public key to a trust store."""
-    if store and click.format_filename(store):
-        try:
-            trust_store = TrustStore.from_file(store)
-        except FileNotFoundError:
-            trust_store = TrustStore()
-    else:
-        trust_store = TrustStore()
+    trust_store = _load_trust_store(store, allow_missing=True)
 
     trust_store.add_public_key_file(issuer, key_id, public_key, algorithm)
     trust_store.to_file(store)
@@ -561,7 +573,7 @@ def trust_add(
 @click.argument('store', type=click.Path(exists=True))
 def trust_list(store: str) -> None:
     """List trusted issuer public keys in a trust store."""
-    trust_store = TrustStore.from_file(store)
+    trust_store = _load_trust_store(store)
     if len(trust_store) == 0:
         click.echo("No trusted keys found.")
         return
@@ -652,23 +664,33 @@ def status(ctx: Any, json_output: bool) -> None:
 def add_file(ctx: Any, file_path: str, alias: str | None) -> None:
     """Add a file to the identity for verification."""
     config = ctx.obj['config']
+    identity_file = config.identity_settings.identity_file
+    if not identity_file:
+        raise click.ClickException(
+            "No identity file configured. Set identity_settings.identity_file before using add-file."
+        )
+    target = Path(identity_file)
+    if target.is_dir():
+        raise click.ClickException(f"Identity file is a directory: {identity_file}")
+    if not target.parent.is_dir():
+        raise click.ClickException(f"Identity file directory does not exist: {target.parent}")
 
     try:
         qrlp = QRLiveProtocol(config)
-
         success = qrlp.identity_manager.add_file_to_identity(file_path, alias)
+        exported = success and qrlp.identity_manager.export_identity(identity_file)
+    except Exception as exc:
+        raise click.ClickException(f"Error adding file: {exc}") from exc
 
-        if success:
-            click.echo(f"✓ File added to identity: {file_path}")
-            if alias:
-                click.echo(f"  Alias: {alias}")
-        else:
-            click.echo(f"✗ Failed to add file: {file_path}", err=True)
-            sys.exit(1)
+    if not success:
+        raise click.ClickException(f"Failed to add file to identity: {file_path}")
+    if not exported:
+        raise click.ClickException(f"Could not write identity file: {identity_file}")
 
-    except Exception as e:
-        click.echo(f"Error adding file: {e}", err=True)
-        sys.exit(1)
+    click.echo(f"✓ File added to identity: {file_path}")
+    if alias:
+        click.echo(f"  Alias: {alias}")
+    click.echo(f"✓ Identity saved to: {identity_file}")
 
 
 @cli.command()

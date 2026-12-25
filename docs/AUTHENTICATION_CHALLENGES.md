@@ -1,5 +1,12 @@
 # Digital Media Authentication Challenges and Cryptographic QR Verification
 
+> **CONCEPTUAL BACKGROUND — NOT A FEATURE DESCRIPTION.** This document discusses
+> the authentication problem space and a proposed direction. It does not
+> describe capabilities implemented in this repository. QRLP currently checks
+> local authenticity, freshness and, optionally, provider-reported blockchain
+> tips. See [Security and trust: threat model](../SECURITY.md#threat-model) and
+> [Limits](manuscript/03_limits.md) for the implemented scope.
+
 ## Overview
 
 In an era where AI can generate photorealistic content in real-time, the fundamental challenge of digital media authenticity has reached a critical inflection point. This document explores the profound authentication challenges facing digital media today and demonstrates why QR codes combined with cryptographic verification represent a revolutionary approach to content integrity.
@@ -175,7 +182,7 @@ The marriage of QR codes with cryptographic verification addresses the core limi
 **Benefits**:
 - Temporal anchoring through NTP synchronization
 - Identity verification through system fingerprinting
-- Blockchain state verification for immutability
+- Optional blockchain-tip comparison for a freshness observation
 - Custom data integration for specific contexts
 
 ### The Technical Innovation
@@ -187,7 +194,7 @@ QR Code Technology (Visual Layer)
     +
 Cryptographic Verification (Security Layer)
     +
-Blockchain Integration (Immutability Layer)
+Blockchain Tip Comparison (Optional Freshness Layer)
     +
 Time Synchronization (Temporal Layer)
     +
@@ -248,17 +255,17 @@ QRLP implements defense in depth through multiple verification layers:
 #### Layer 2: Temporal Verification
 - NTP-synchronized timestamps from multiple servers
 - HTTP time API fallbacks for redundancy
-- Blockchain timestamp anchoring for immutability
+- Optional blockchain-tip comparison for freshness context
 
 #### Layer 3: Cryptographic Verification
 - Digital signatures proving content creator identity
 - Hash verification ensuring content integrity
 - Multi-signature support for collaborative verification
 
-#### Layer 4: Blockchain Verification
-- Current block hashes from multiple chains
-- Immutable verification record
-- Distributed consensus for tamper resistance
+#### Layer 4: Blockchain Tip Context
+- Provider-reported current block hashes from configured chains
+- A freshness observation, not an immutable verification record
+- No independent chain or consensus verification in the current implementation
 
 #### Layer 5: Identity Verification
 - System fingerprinting for source authentication
@@ -283,7 +290,7 @@ QRLP implements defense in depth through multiple verification layers:
 ### Legal and Forensic Applications
 
 **Challenge**: Digital evidence can be manipulated, undermining legal proceedings
-**QRLP Solution**: Immutable chain of custody for digital evidence
+**QRLP Solution**: Verifiable timestamp and issuer context for digital evidence
 
 **Implementation**:
 - Law enforcement uses QRLP to verify evidence collection
@@ -353,6 +360,9 @@ QRLP and similar systems are creating a new "verification economy" where:
 - **Regulatory Pressure**: Governments require verification for certain content types
 
 ### Technological Evolution
+
+> The following are speculative future directions, not features implemented in
+> this repository.
 
 #### Near-Term Developments (1-2 years)
 - **Enhanced Mobile Integration**: Native smartphone verification capabilities

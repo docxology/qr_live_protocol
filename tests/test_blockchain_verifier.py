@@ -131,6 +131,41 @@ class TestBlockchainVerifierVerify:
         assert result["valid"] is False
         assert result["current_hash"] == "00000000000000000008a15c"
 
+    def test_verify_blockchain_hash_is_exact_tip_only(self):
+        """Recent non-tip hashes are rejected; there is no tolerance window."""
+        settings = BlockchainSettings(enabled_chains=set())
+        verifier = BlockchainVerifier(settings)
+        verifier.cached_blocks = {
+            "bitcoin": BlockchainInfo(
+                chain="bitcoin",
+                block_number=800000,
+                block_hash="tip-hash",
+                timestamp=datetime.now(UTC),
+                retrieved_at=time.time(),
+            )
+        }
+        result = verifier.verify_blockchain_hash("bitcoin", "previous-block-hash")
+        assert result["valid"] is False
+        assert result["current_block"] == 800000
+
+    def test_verify_blockchain_hash_reports_cache_age(self):
+        """cache_age_seconds measures cached-response age, not block age."""
+        settings = BlockchainSettings(enabled_chains=set(), cache_duration=60)
+        verifier = BlockchainVerifier(settings)
+        verifier.cached_blocks = {
+            "bitcoin": BlockchainInfo(
+                chain="bitcoin",
+                block_number=800000,
+                block_hash="tip-hash",
+                timestamp=datetime(2020, 1, 1, tzinfo=UTC),
+                retrieved_at=time.time() - 5,
+            )
+        }
+        result = verifier.verify_blockchain_hash("bitcoin", "tip-hash")
+        assert result["valid"] is True
+        assert 4 <= result["cache_age_seconds"] < 30
+        assert "block_age_seconds" not in result
+
     def test_get_blockchain_info(self):
         """get_blockchain_info returns BlockchainInfo for a chain."""
         settings = BlockchainSettings(enabled_chains=set())

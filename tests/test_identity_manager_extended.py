@@ -64,6 +64,30 @@ class TestExportImportIdentity:
         result = manager.export_identity(str(tmp_path / "export.json"))
         assert result is False
 
+    def test_export_identity_rejects_directory(self, tmp_path):
+        """export_identity should reject a directory target."""
+        settings = IdentitySettings(auto_generate=True, include_system_info=False)
+        manager = IdentityManager(settings)
+
+        assert manager.export_identity(str(tmp_path)) is False
+
+    def test_export_identity_rejects_missing_parent(self, tmp_path):
+        """export_identity should reject a target whose parent is missing."""
+        settings = IdentitySettings(auto_generate=True, include_system_info=False)
+        manager = IdentityManager(settings)
+
+        target = tmp_path / "missing" / "identity.json"
+        assert manager.export_identity(str(target)) is False
+
+    def test_export_identity_sets_private_permissions(self, tmp_path):
+        """export_identity should write the identity file owner-only."""
+        settings = IdentitySettings(auto_generate=True, include_system_info=False)
+        manager = IdentityManager(settings)
+
+        target = tmp_path / "identity.json"
+        assert manager.export_identity(str(target)) is True
+        assert target.stat().st_mode & 0o777 == 0o600
+
     def test_import_identity_nonexistent_file(self, tmp_path):
         """import_identity should return False for nonexistent file."""
         settings = IdentitySettings(auto_generate=False)

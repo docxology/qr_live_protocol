@@ -1,5 +1,13 @@
 # QRLP Cognitive Security Framework
 
+> **CONCEPTUAL BACKGROUND — NOT A FEATURE DESCRIPTION.** This document explores a
+> cognitive-security vision and does not describe the shipped implementation.
+> QRLP currently checks local authenticity, freshness and, optionally,
+> provider-reported blockchain tips. Items in the diagrams below that go beyond
+> those checks are aspirational. See
+> [Security and trust: threat model](../SECURITY.md#threat-model) and
+> [Limits](manuscript/03_limits.md) for the implemented scope.
+
 ## Table of Contents
 
 - [Overview](#overview)
@@ -26,8 +34,8 @@ The QR Live Protocol (QRLP) serves as a **Temporal Intelligence Verification Sys
 - **Real-time authenticity verification** of information streams
 - **Temporal anchoring** of content to verifiable timestamps
 - **Multi-layered cryptographic validation** for cognitive trust
-- **Blockchain-based immutable verification** against manipulation
-- **Dynamic verification protocols** that adapt to emerging threats
+- **Optional blockchain-tip context** from provider APIs (a freshness observation, not an immutable anchor)
+- **Dynamic QR refresh** that updates the payload at a configured interval
 
 ## Cognitive Security Fundamentals
 
@@ -132,8 +140,8 @@ timeline
                         : Cognitive state maintained
     
     section Post-Event
-        Verification     : Historical verification
-                        : Audit trail analysis
+        Verification     : Post-event re-verification
+                        : Freshness and issuer checks
                         : Cognitive security assessment
                         : Long-term trust validation
 ```
@@ -216,11 +224,11 @@ graph TB
     end
     
     subgraph "Security Mechanisms"
-        K[Real-time Alerts]
-        L[Anomaly Detection]
-        M[Trend Analysis]
-        N[Historical Verification]
-        O[Predictive Security]
+        K[Fresh QR Updates]
+        L[Timestamp Drift Checks]
+        M[Hash Comparison]
+        N[Issuer Signature Checks]
+        O[HMAC Integrity Checks]
     end
     
     A --> F --> K
@@ -252,7 +260,7 @@ sequenceDiagram
     QRLP->>Time: Query Multiple Time Sources
     Time-->>QRLP: Synchronized Timestamps
     QRLP->>Block: Retrieve Current State
-    Block-->>QRLP: Immutable References
+    Block-->>QRLP: Current Tip Hash (provider observation)
     QRLP->>Brain: Temporal Verification Data
     
     Brain->>Memory: Compare with Expectations
@@ -263,11 +271,10 @@ sequenceDiagram
         Brain->>Brain: Update Cognitive Model
         Brain->>QRLP: Confirm Trust Level
     else Temporal Inconsistency Detected
-        Brain->>Brain: Flag Anomaly
+        Brain->>Brain: Flag mismatch or missing trust
         Brain->>Brain: Activate Critical Thinking
-        Brain->>QRLP: Request Enhanced Verification
-        QRLP->>QRLP: Deep Verification Process
-        QRLP-->>Brain: Enhanced Security Analysis
+        Brain->>QRLP: Request Fresh Verification Data
+        QRLP-->>Brain: Current QR Payload and Trust Status
     end
 ```
 
@@ -357,13 +364,13 @@ graph TB
     end
     
     subgraph "QRLP Support"
-        H[Anomaly Detection]
+        H[Freshness Check]
         I[Verified Information]
-        J[Trust Metrics]
-        K[Confidence Scores]
+        J[Known Issuer Trust]
+        K[Signature Validity]
         L[Real-time Validation]
-        M[Outcome Tracking]
-        N[Feedback Loops]
+        M[Local Integrity Check]
+        N[Operator Review]
     end
     
     A --> H
@@ -455,8 +462,8 @@ sequenceDiagram
         Cognitive->>Security: Enhanced Monitoring
     else Low Confidence
         Cognitive->>Security: Alert State
-        Security->>QRLP: Request Deep Verification
-        QRLP-->>Security: Enhanced Analysis
+        Security->>QRLP: Request Fresh Verification
+        QRLP-->>Security: Current Verification Results
     end
 ```
 
@@ -480,8 +487,8 @@ journey
         Real-time Verification: 5: QRLP
         Audience Trust: 5: Audience
     section Post-Publication
-        Audit Trail: 5: QRLP
-        Historical Verification: 5: QRLP
+        Post-Event Re-scan: 5: QRLP
+        Re-verify QR Payload: 5: QRLP
         Long-term Trust: 5: Public
 ```
 
@@ -527,12 +534,11 @@ stateDiagram-v2
     Cognitive_Assessment --> Trust_Calibration: Determine Reliability
     Trust_Calibration --> Decision_Support: Support Legal Reasoning
     Decision_Support --> Outcome: Legal Decision
-    Outcome --> Audit_Trail: Create Verification Record
-    Audit_Trail --> [*]
+    Outcome --> Verification_Result: Record Verification Result
+    Verification_Result --> [*]
     
-    Evidence_Collection --> Enhanced_Verification: If Anomaly Detected
-    Enhanced_Verification --> Deep_Analysis: Investigate Further
-    Deep_Analysis --> Cognitive_Assessment: Return to Assessment
+    Evidence_Collection --> Manual_Review: If Verification Fails
+    Manual_Review --> Cognitive_Assessment: Return to Assessment
 ```
 
 ## Implementation Strategies
@@ -648,7 +654,7 @@ flowchart TD
     
     C --> G[Normal Operation]
     D --> H[Increased Monitoring]
-    E --> I[Deep Verification]
+    E --> I[Re-Verify Payload]
     F --> J[System Protection]
     
     G --> K[Cognitive Comfort]
@@ -663,6 +669,9 @@ flowchart TD
 ```
 
 ## Future Developments
+
+> The technologies in this section are speculative vision items, not features
+> implemented in this repository.
 
 ### Emerging Cognitive Security Technologies
 
@@ -735,7 +744,7 @@ graph TB
 
 QRLP represents a paradigm shift in cognitive security, providing temporal intelligence that serves as a foundation for human cognitive trust in digital environments. By anchoring information to verifiable temporal and cryptographic references, QRLP enables humans to maintain cognitive security in an era of increasingly sophisticated information manipulation.
 
-The integration of temporal intelligence, blockchain verification, and real-time user interaction creates a comprehensive cognitive security framework that adapts to emerging threats while supporting human cognitive functions. As we advance toward more complex digital environments, QRLP's cognitive security framework will continue to evolve, providing essential protection for human cognition in the digital age.
+As a design vision, the integration of temporal intelligence, blockchain-tip context, and real-time user interaction could support a broader cognitive security framework that adapts to emerging threats while supporting human cognitive functions. Today's implementation remains bounded by the checks described in [Security and trust](../SECURITY.md) and [Limits](manuscript/03_limits.md).
 
 ### Key Cognitive Security Benefits
 

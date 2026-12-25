@@ -197,6 +197,27 @@ class TestCLIKeys:
         assert result.exit_code == 0
         assert "Generated key:" in result.output
 
+    def test_keys_generate_invalid_key_size(self, runner, config_file):
+        result = runner.invoke(cli, [
+            '--config', config_file,
+            'keys', 'generate', '--key-size', '100',
+        ])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+        assert "RSA key size must be 2048, 3072, or 4096" in result.output
+
+    def test_keys_rotate_invalid_key_size(self, runner, config_file):
+        runner.invoke(cli, ['--config', config_file, 'keys', 'generate'])
+        list_result = runner.invoke(cli, ['--config', config_file, 'keys', 'list'])
+        key_id = list_result.output.split()[0]
+        result = runner.invoke(cli, [
+            '--config', config_file,
+            'keys', 'rotate', key_id, '--key-size', '100',
+        ])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+        assert "RSA key size must be 2048, 3072, or 4096" in result.output
+
     def test_keys_list_empty(self, runner, config_file, tmp_path):
         """keys list with no keys shows 'No keys found'."""
         config = json.loads(Path(config_file).read_text())
@@ -268,6 +289,28 @@ class TestCLITrust:
         assert result.exit_code == 0
         assert "issuer1" in result.output
 
+    def test_trust_add_malformed_store(self, runner, tmp_path):
+        bad_store = tmp_path / "bad.json"
+        bad_store.write_text("{not json")
+        pub_key = tmp_path / "pub.pem"
+        pub_key.write_text("-----BEGIN PUBLIC KEY-----\n")
+        result = runner.invoke(cli, [
+            'trust', 'add',
+            '--issuer', 'issuer1', '--key-id', 'key1',
+            '--public-key', str(pub_key), '--store', str(bad_store),
+        ])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+        assert "Malformed trust store" in result.output
+
+    def test_trust_list_malformed_store(self, runner, tmp_path):
+        bad_store = tmp_path / "bad.json"
+        bad_store.write_text("{not json")
+        result = runner.invoke(cli, ['trust', 'list', str(bad_store)])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+        assert "Malformed trust store" in result.output
+
 
 class TestCLIConfigInit:
     """Test config-init command."""
@@ -299,15 +342,87 @@ class TestCLIStatus:
 class TestCLIAddFile:
     """Test add-file command."""
 
-    def test_add_file(self, runner, config_file, tmp_path):
+    @staticmethod
+    def _config_with_identity(tmp_path, identity_path):
+        config = {
+            "update_interval": 0.1,
+            "blockchain_settings": {"enabled_chains": []},
+            "time_settings": {"time_servers": []},
+            "identity_settings": {
+                "identity_file": str(identity_path),
+                "include_system_info": False,
+                "include_file_hash": False,
+            },
+        }
+        path = tmp_path / "identity_config.json"
+        path.write_text(json.dumps(config))
+        return str(path)
+
+    def test_add_file(self, runner, tmp_path):
+        identity_path = tmp_path / "identity.json"
+        config = self._config_with_identity(tmp_path, identity_path)
         test_file = tmp_path / "test.txt"
         test_file.write_text("test content")
         result = runner.invoke(cli, [
-            '--config', config_file,
+            '--config', config,
             'add-file', str(test_file), '--alias', 'my-file',
         ])
         assert result.exit_code == 0
         assert "File added" in result.output
+        assert identity_path.exists()
+
+    def test_add_file_persists_identity_across_processes(self, runner, tmp_path):
+        from src.config import IdentitySettings
+        from src.identity_manager import IdentityManager
+
+        identity_path = tmp_path / "identity.json"
+        config = self._config_with_identity(tmp_path, identity_path)
+        test_file = tmp_path / "doc.txt"
+        test_file.write_text("document content")
+
+        result = runner.invoke(cli, [
+            '--config', config,
+            'add-file', str(test_file), '--alias', 'doc',
+        ])
+        assert result.exit_code == 0
+        assert identity_path.exists()
+
+        data = json.loads(identity_path.read_text())
+        assert "doc" in data["file_hashes"]
+
+        fresh = IdentityManager(IdentitySettings(
+            identity_file=str(identity_path),
+            auto_generate=False,
+            include_system_info=False,
+            include_file_hash=False,
+        ))
+        assert fresh.identity_info is not None
+        assert "doc" in fresh.identity_info.file_hashes
+        assert fresh.get_identity_hash() == data["identity_hash"]
+
+    def test_add_file_requires_identity_file(self, runner, config_file, tmp_path):
+        test_file = tmp_path / "test.txt"
+        test_file.write_text("test content")
+        result = runner.invoke(cli, [
+            '--config', config_file,
+            'add-file', str(test_file),
+        ])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+        assert "identity_file" in result.output
+
+    def test_add_file_missing_parent_directory(self, runner, tmp_path):
+        identity_path = tmp_path / "missing" / "identity.json"
+        config = self._config_with_identity(tmp_path, identity_path)
+        test_file = tmp_path / "test.txt"
+        test_file.write_text("test content")
+        result = runner.invoke(cli, [
+            '--config', config,
+            'add-file', str(test_file),
+        ])
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output
+        assert "directory does not exist" in result.output
 
     def test_add_file_nonexistent(self, runner, config_file):
         result = runner.invoke(cli, [
