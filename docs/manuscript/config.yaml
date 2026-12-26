@@ -1,6 +1,7 @@
 paper:
   title: "QR Live Protocol"
   subtitle: "An Offline Issuer Verification Walkthrough"
+  version: "1.6.0"
   description: "A local technical demonstration of trusted public-key verification and freshness for a rotating QR payload."
 
 authors:
@@ -28,3 +29,6 @@ render:
     docx: false
     epub: false
     slides: false
+
+# Canonical ordered manuscript sections (docxology public-repository standard).
+files: ["00_abstract.md", "01_trust.md", "02_offline.md", "03_limits.md", "99_references.md"]
