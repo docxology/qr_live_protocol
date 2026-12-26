@@ -35,5 +35,5 @@ __all__ = [
     'SignatureVerifier'
 ]
 
-__version__ = "1.0.0"
+__version__ = "1.6.0"
 

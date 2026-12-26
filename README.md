@@ -18,3 +18,16 @@ what the offline example establishes.
 
 Code is licensed under [MIT](LICENSE). Documentation and the technical note are
 licensed under [CC BY 4.0](LICENSE-CONTENT.md).
+
+## Testing and verification
+
+Run the test suite with `uv run --locked python -m pytest`; see
+[docs/verification.md](docs/verification.md) for the full verification commands
+and the lint/type gates. Manuscript validation is described in
+[docs/manuscript/README.md](docs/manuscript/README.md).
+
+## Citation
+
+Cite QR Live Protocol using the metadata in [CITATION.cff](CITATION.cff). The
+code is MIT-licensed and the documentation and technical note are CC BY 4.0;
+see [LICENSE](LICENSE) and [LICENSE-CONTENT.md](LICENSE-CONTENT.md).
