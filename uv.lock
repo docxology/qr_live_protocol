@@ -2268,7 +2268,7 @@ wheels = [
 
 [[package]]
 name = "qr-live-protocol"
-version = "1.6.0"
+version = "2026.12.29"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

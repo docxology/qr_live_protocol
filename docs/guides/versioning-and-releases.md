@@ -1,8 +1,10 @@
 # Versioning and releases
 
-qr_live_protocol uses Semantic Versioning (or calendar versioning where declared). The current version is `1.6.0`.
+Use calendar versions (`YYYY.MM.DD`) for development. A planned changelog entry identifies a development version. Publish release notes and a date only when the release ships. Keep earlier tags and release identifiers unchanged.
 
-The version must agree in `pyproject.toml` (or the package manifest), the package `__version__` when present, `CITATION.cff`, and the newest released `CHANGELOG.md` heading:
+The development version is `2026.12.29`.
+
+The version must agree in `pyproject.toml` (or the package manifest), the package `__version__` when present, `CITATION.cff`, and the first version heading in `CHANGELOG.md`:
 
 ```bash
 python scripts/check_versioning.py --root .

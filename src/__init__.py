@@ -8,7 +8,7 @@ and official video releases.
 Built on the qrkey protocol for QR code generation and recovery.
 """
 
-__version__ = "1.6.0"
+__version__ = "2026.12.29"
 __author__ = "QRLP Development Team (@docxology)"
 __email__ = "danielarifriedman@gmail.com"
 
