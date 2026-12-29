@@ -1,7 +1,7 @@
 paper:
   title: "QR Live Protocol"
   subtitle: "An Offline Issuer Verification Walkthrough"
-  version: "1.6.0"
+  version: "2026.12.29"
   description: "A local technical demonstration of trusted public-key verification and freshness for a rotating QR payload."
 
 authors:
