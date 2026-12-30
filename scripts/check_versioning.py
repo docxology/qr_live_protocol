@@ -60,6 +60,10 @@ def package_version(
     candidates: list[Path] = []
     if package:
         candidates.extend([root / "src" / package, root / package])
+    elif (root / "src" / "__init__.py").is_file():
+        # Here src is the package. A nested version cannot stand in for its own.
+        match = _PACKAGE_VERSION.search(_read(root / "src" / "__init__.py"))
+        return "src", match.group(1) if match else None
     else:
         src = root / "src"
         if src.is_dir():

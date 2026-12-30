@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check the version in `src/__init__.py` before considering subpackages and
+  clarify which CI and dependency checks remain on the backlog.
+
 - License code under MIT and written work under CC BY 4.0. Both were CC BY-NC-SA
   4.0 before.
 - Use a single QR wire representation for rendered images, JSON export and
