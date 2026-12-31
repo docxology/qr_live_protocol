@@ -19,7 +19,6 @@ The dated maintenance notes and previous checklist are available in the
 ### Typing & Tooling
 - [ ] Run `mypy --strict` and address the reported type errors.
 - [ ] Add more typing annotations to `examples/` and `run_all.py`.
-- [ ] Enforce `ruff` + import sorting in CI via a lint job.
 
 ### CLI Formatting
 - [ ] Add `--no-color`/`--plain` output flag for script-friendly CLI.
@@ -71,7 +70,8 @@ The dated maintenance notes and previous checklist are available in the
 
 ### Platform & Operations
 - [ ] Docker container with health check; systemd unit; Kubernetes manifest.
-- [ ] CI/CD (GitHub Actions) with lint + test + coverage gates.
+- [ ] Add a coverage threshold to the [CI workflow](../.github/workflows/ci.yml).
+      CI already runs Ruff (including import sorting), mypy, and pytest with `--no-cov`.
 - [ ] Prometheus metrics endpoint + OpenTelemetry tracing.
 - [ ] SQLite-backed key store, audit logging, and multi-tenancy.
 - [ ] Flask → FastAPI migration and `requests` → `httpx` replacement.
@@ -79,5 +79,7 @@ The dated maintenance notes and previous checklist are available in the
 ---
 
 ## Security Backlog
-- [ ] Add automated dependency and code scanning.
+- [ ] Add Python dependency vulnerability checks and code scanning.
+      [Dependabot](../.github/dependabot.yml) already checks for GitHub Actions
+      updates weekly.
 - [ ] Add QR revocation + decentralized identity (DIDs / verifiable credentials).

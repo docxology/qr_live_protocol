@@ -6,9 +6,11 @@ the entire test suite.
 """
 
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -26,6 +28,30 @@ def isolate_default_key_store(monkeypatch, tmp_path):
         return original_init(self, key_dir or str(tmp_path / "default-keys"), *args, **kwargs)
 
     monkeypatch.setattr(KeyManager, "__init__", isolated_init)
+
+
+@pytest.fixture(autouse=True)
+def synthetic_host_inputs(monkeypatch):
+    """Protocol construction also collects system info through IdentityManager."""
+    platform = SimpleNamespace(
+        platform=lambda: "TestOS-1.0-test64",
+        system=lambda: "TestOS",
+        machine=lambda: "test64",
+        processor=lambda: "TestCPU",
+        python_version=lambda: "3.11.0",
+        node=lambda: "qr.test",
+    )
+    environment = {"USER": "qr-user", "HOME": "/home/qr-user", "HOSTNAME": "env.test"}
+    # Keep file operations real and replace only the app's module bindings.
+    host_os = SimpleNamespace(
+        getenv=environment.get,
+        getcwd=lambda: "/work/qr",
+        path=os.path,
+        fdopen=os.fdopen,
+    )
+    monkeypatch.setattr("src.identity_manager.platform", platform)
+    monkeypatch.setattr("src.identity_manager.uuid", SimpleNamespace(getnode=lambda: 0x02_12_34_56_78_9A))
+    monkeypatch.setattr("src.identity_manager.os", host_os)
 
 
 @pytest.fixture

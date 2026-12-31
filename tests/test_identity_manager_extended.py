@@ -371,6 +371,16 @@ class TestCollectSystemInfo:
         for field in expected_fields:
             assert field in result
 
+        assert result["platform"] == "TestOS-1.0-test64"
+        assert result["system"] == "TestOS"
+        assert result["machine"] == "test64"
+        assert result["processor"] == "TestCPU"
+        assert result["python_version"] == "3.11.0"
+        assert result["hostname"] == "qr.test"
+        assert result["mac_address"] == "02:12:34:56:78:9a"
+        assert result["working_directory"] == "/work/qr"
+        assert manager.get_identity_info().system_info == result
+
     def test_collect_system_info_includes_username(self, tmp_path):
         """_collect_system_info should include username."""
         settings = IdentitySettings(include_system_info=True)
@@ -381,6 +391,7 @@ class TestCollectSystemInfo:
         assert "username" in result
         # Username should not be empty
         assert result["username"] != ""
+        assert result["username"] == "qr-user"
 
     def test_collect_system_info_includes_environment(self, tmp_path):
         """_collect_system_info should include environment variables."""
@@ -391,6 +402,7 @@ class TestCollectSystemInfo:
 
         assert "environment" in result
         assert isinstance(result["environment"], dict)
+        assert result["environment"] == {"HOME": "/home/qr-user", "HOSTNAME": "env.test"}
 
 
 class TestIdentityChanged:
