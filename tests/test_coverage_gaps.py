@@ -32,12 +32,17 @@ from src.web_server import QRLiveWebServer
 def config_file(tmp_path):
     config = {
         "update_interval": 0.1,
+        # CLI subprocesses do not inherit the pytest host fixture.
+        "identity_settings": {"include_system_info": False},
         "blockchain_settings": {"enabled_chains": []},
         "time_settings": {"time_servers": []},
         "security_settings": {"key_dir": str(tmp_path / "keys")},
     }
     path = tmp_path / "test_config.json"
     path.write_text(json.dumps(config))
+    settings = QRLPConfig.from_file(path)
+    assert settings.identity_settings.include_system_info is False
+    assert settings.time_settings.time_servers == []
     return str(path)
 
 

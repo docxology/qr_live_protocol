@@ -29,10 +29,18 @@ def test_different_hmac_keys_do_not_verify():
     assert verifier.verify_integrity_checked_qr(payload) is False
 
 
+def _offline_config() -> QRLPConfig:
+    """Keep protocol round trips independent of time servers and chain providers."""
+    config = QRLPConfig()
+    config.time_settings.time_servers = []
+    config.blockchain_settings.enabled_chains = set()
+    return config
+
+
 def test_protocol_uses_configured_hmac_key():
-    issuer_config = QRLPConfig()
+    issuer_config = _offline_config()
     issuer_config.security_settings.hmac_key = "shared-secret"
-    verifier_config = QRLPConfig()
+    verifier_config = _offline_config()
     verifier_config.security_settings.hmac_key = "shared-secret"
 
     issuer = QRLiveProtocol(issuer_config)
@@ -47,8 +55,8 @@ def test_protocol_uses_configured_hmac_key():
 
 
 def test_protocol_without_shared_key_is_not_cross_process_verifiable():
-    issuer = QRLiveProtocol(QRLPConfig())
-    verifier = QRLiveProtocol(QRLPConfig())
+    issuer = QRLiveProtocol(_offline_config())
+    verifier = QRLiveProtocol(_offline_config())
     qr_data, _ = issuer.generate_single_qr(sign_data=False, encrypt_data=False)
     result = verifier.verify_qr_data(qr_data.to_json())
     assert result["hmac_verified"] is False

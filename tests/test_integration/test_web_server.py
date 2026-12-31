@@ -233,9 +233,11 @@ class TestWebServerIntegration:
         config.web_settings.port = 8082
         config.web_settings.auto_open_browser = False
         config.blockchain_settings.enabled_chains = []  # Disable for testing
+        config.time_settings.time_servers = []
 
         # Initialize QRLP
         qrlp = QRLiveProtocol(config)
+        assert qrlp.time_provider.settings.time_servers == []
 
         # Initialize web server
         web_server = QRLiveWebServer(config.web_settings)
