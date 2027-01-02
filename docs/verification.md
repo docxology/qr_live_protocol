@@ -7,7 +7,7 @@ Run these commands from a clean checkout. They validate repository tests, metada
 ## Setup
 
 ```bash
-uv sync --locked --extra dev
+uv sync --locked --extra dev --extra full
 ```
 
 ## Primary gate
@@ -21,19 +21,19 @@ uv run --no-sync python -m pytest --no-cov
 | Surface | Command |
 | --- | --- |
 | Lint and types | `uv run --no-sync ruff check src tests && uv run --no-sync mypy src` |
-| Offline issuer walkthrough | `uv run python main.py --help` |
+| Offline issuer walkthrough | `uv run --no-sync python main.py --help` |
 
 ## Public-repository standard checks
 
-These repository-local scripts check the metadata and documentation surfaces required by [repository-standard.md](repository-standard.md):
+These repository-local scripts check the metadata and documentation required by the [repository standard](repository-standard.md). The manuscript checker uses PyYAML from the `full` extra.
 
 ```bash
-python scripts/check_versioning.py --root .
-python scripts/check_manuscript.py --root . --render
-python scripts/check_manuscript.py --root . --check-render
+uv run --no-sync python scripts/check_versioning.py --root .
+uv run --no-sync python scripts/check_manuscript.py --root . --render
+uv run --no-sync python scripts/check_manuscript.py --root . --check-render
 ```
 
-- API reference freshness: `python scripts/build_api_docs.py --root . --check`
+- API reference freshness: `uv run --no-sync python scripts/build_api_docs.py --root . --check`
 
 ## What each check proves
 
